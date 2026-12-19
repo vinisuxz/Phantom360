@@ -2,28 +2,32 @@
 #
 # Included from the top of CMakeLists.txt when OPTICRAFT_X360 is set (the
 # x360-* presets do that and also select xsdk's cmake/xsdk.cmake as the
-# toolchain file). Mirrors cmake/wii.cmake: builds its own target and the caller
-# return()s, so none of the desktop SDL2/glad/OpenGL configuration runs.
+# toolchain file). Mirrors cmake/wii.cmake: builds its own targets and the
+# caller return()s, so none of the desktop SDL2/glad/OpenGL configuration runs.
 #
-# Today only the bring-up target exists. It proves, on the console and in this
-# order, that: the xsdk toolchain links a title that mixes C and C++; the byte
-# order is what the port assumes (big-endian); the C++ runtime works (STL,
-# new/delete, optionally exceptions); and the GPU/display come up. The full game
-# needs the X360 backends listed in docs/X360_PORT.md first.
+# Targets
+#   oc_bringup          (default) smoke test .xex: byte order, C++ runtime, GPU.
+#                       Name becomes oc_bringup_exc with -DX360_PROBE_EXCEPTIONS=ON.
+#   oc_compile_check    (-DX360_COMPILE_CHECK=ON, EXCLUDE_FROM_ALL) syntax-only pass
+#                       over the shared game code with the xsdk compiler. Produces
+#                       no binary: its output is the error list, which is the work
+#                       list for the port. Build with `ninja -k 0 oc_compile_check`.
 #
 #   cmake --preset x360-bringup      (XSDK_DIR and XSDK_TOOLCHAIN in the env)
 #   cmake --build --preset x360-bringup
 #
-# Output: build/x360-bringup/oc_bringup.xex (its log is oc_bringup.log, beside it
-# on the console).
+# The full game needs the X360 backends listed in docs/X360_PORT.md first.
 
 cmake_minimum_required(VERSION 3.25)
+
+include(${CMAKE_SOURCE_DIR}/cmake/SourceSelection.cmake)
 
 option(X360_BRINGUP "Build only the Xbox 360 toolchain smoke test instead of the game" ON)
 # Exceptions are what the game's std::bad_alloc handling needs, but a
 # bare-metal GCC/newlib build may not ship a working unwinder. Off for the first
-# .xex; turn it on once the plain bring-up runs, and the link says if it can't.
+# .xex; the CI builds a second one with it on, and the link says if it can't.
 option(X360_PROBE_EXCEPTIONS "Probe C++ exceptions in the bring-up title" OFF)
+option(X360_COMPILE_CHECK "Add the oc_compile_check target (syntax-only, shared game code)" OFF)
 
 if(NOT X360_BRINGUP)
     message(FATAL_ERROR
@@ -34,22 +38,76 @@ endif()
 
 message(STATUS "Xbox 360 build: BRINGUP (toolchain smoke test only)")
 
-add_executable(oc_bringup
+# --- Bring-up title -----------------------------------------------------------
+if(X360_PROBE_EXCEPTIONS)
+    set(X360_BRINGUP_TARGET oc_bringup_exc)
+else()
+    set(X360_BRINGUP_TARGET oc_bringup)
+endif()
+
+add_executable(${X360_BRINGUP_TARGET}
     "${CMAKE_SOURCE_DIR}/src/x360/tools/X360Bringup.c"
     "${CMAKE_SOURCE_DIR}/src/x360/tools/X360CxxProbe.cpp"
 )
-set_target_properties(oc_bringup PROPERTIES
+set_target_properties(${X360_BRINGUP_TARGET} PROPERTIES
     C_STANDARD 17
     C_EXTENSIONS ON
     CXX_STANDARD 17
     CXX_STANDARD_REQUIRED ON
 )
 # No -Werror: xsdk's headers have only been checked as C.
-target_compile_options(oc_bringup PRIVATE -Wall -Wextra)
+target_compile_options(${X360_BRINGUP_TARGET} PRIVATE -Wall -Wextra)
 if(X360_PROBE_EXCEPTIONS)
-    target_compile_definitions(oc_bringup PRIVATE X360_PROBE_EXCEPTIONS=1)
+    target_compile_definitions(${X360_BRINGUP_TARGET} PRIVATE X360_PROBE_EXCEPTIONS=1)
 else()
-    target_compile_options(oc_bringup PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
+    target_compile_options(${X360_BRINGUP_TARGET} PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-fno-exceptions>)
 endif()
 
-xsdk_add_xex(oc_bringup)
+xsdk_add_xex(${X360_BRINGUP_TARGET})
+
+# --- Compile check of the shared game code ------------------------------------
+if(X360_COMPILE_CHECK)
+    # Shared code only: no src/platform (every backend of every console lives
+    # there) and no src/external. Desktop-only sources are dropped. The
+    # external/zlib and external/stb submodules must be checked out (CI clones
+    # them; they are empty in a plain zip of the repository).
+    file(GLOB_RECURSE X360_CHECK_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/src/java/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/java/*.c"
+        "${CMAKE_SOURCE_DIR}/src/net/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/util/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/client/*.cpp"
+    )
+    # SDL_net desktop backend and the desktop stats synchronizer.
+    mcbeta_exclude_sources(X360_CHECK_SOURCES "[/\\]java[/\\]JavaNetwork\\.cpp$")
+    mcbeta_exclude_remote_stats_sources(X360_CHECK_SOURCES)
+
+    add_library(oc_compile_check OBJECT EXCLUDE_FROM_ALL ${X360_CHECK_SOURCES})
+    set_target_properties(oc_compile_check PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED YES
+        CXX_EXTENSIONS NO
+    )
+    target_compile_features(oc_compile_check PRIVATE cxx_std_17)
+    # -fsyntax-only: parse and type-check, emit nothing. Fast, and the objects
+    # are never needed.
+    target_compile_options(oc_compile_check PRIVATE
+        -fsyntax-only
+        $<$<COMPILE_LANGUAGE:CXX>:-frtti>
+        -fno-math-errno
+        -fno-trapping-math
+    )
+    target_compile_definitions(oc_compile_check PRIVATE
+        OC_X360_COMPILE_CHECK=1
+        MC_LOG_LEVEL=0
+    )
+    target_include_directories(oc_compile_check PRIVATE
+        "${CMAKE_SOURCE_DIR}/src"
+        "${CMAKE_SOURCE_DIR}/src/pc"
+        "${CMAKE_SOURCE_DIR}/src/net/minecraft/src"
+        "${CMAKE_SOURCE_DIR}/external/stb"
+        "${CMAKE_SOURCE_DIR}/external/zlib"
+        "${CMAKE_SOURCE_DIR}/external/zlib/contrib/minizip"
+    )
+    message(STATUS "Xbox 360 compile check: oc_compile_check (syntax-only, shared game code)")
+endif()

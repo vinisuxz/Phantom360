@@ -18,7 +18,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Packages from xsdk's docs/GETTING_STARTED.md, step 1 (Debian 13 names; Ubuntu's match).
       - name: Packages
         run: |
           sudo apt-get update
@@ -28,8 +27,6 @@ jobs:
       - name: Clone xsdk
         run: git clone --depth 1 https://github.com/xenosworks/xsdk.git "$XSDK_DIR"
 
-      # GCC 15.3 + binutils + newlib take about 9 minutes with 32 threads (far more on a runner),
-      # so the installed toolchain is cached. Bump the v1 to rebuild it.
       - name: Toolchain cache
         id: tc
         uses: actions/cache@v4
@@ -41,16 +38,24 @@ jobs:
         if: steps.tc.outputs.cache-hit != 'true'
         run: |
           cd "$XSDK_DIR"
-          PREFIX="$XSDK_TOOLCHAIN" WORK="$HOME/xsdk-gcc-work" JOBS=$(nproc) tools/toolchain/build.sh
+          chmod +x tools/toolchain/*.sh tools/*.py || true
+          PREFIX="$XSDK_TOOLCHAIN" WORK="$HOME/xsdk-gcc-work" JOBS=$(nproc) bash tools/toolchain/build.sh
 
-      # make builds build/libxsdk.a, which titles link (GETTING_STARTED step 5/8).
       - name: Build xsdk
         run: |
           cd "$XSDK_DIR"
+          chmod +x tools/toolchain/*.sh tools/*.py || true
           make -j$(nproc) TOOLCHAIN="$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-"
 
+      # The OptiCraft submodules are empty in this repository; the compile check needs these two.
+      - name: Fetch zlib and stb
+        run: |
+          rm -rf external/zlib external/stb
+          git clone --depth 1 https://github.com/madler/zlib.git external/zlib
+          git clone --depth 1 https://github.com/nothings/stb.git external/stb
+
       - name: Configure bring-up
-        run: cmake --preset x360-bringup
+        run: cmake --preset x360-bringup -DX360_COMPILE_CHECK=ON
 
       - name: Build bring-up
         run: cmake --build --preset x360-bringup
@@ -58,5 +63,46 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: oc_bringup-xex
-          path: build/x360-bringup/*.xex
+          path: build/x360-bringup/oc_bringup.xex
           if-no-files-found: error
+
+      # Same title with C++ exceptions probed. Informational: if exceptions do not
+      # link on this toolchain, the log of this step says so and the job still passes.
+      - name: Build bring-up with exceptions (informational)
+        id: exc
+        continue-on-error: true
+        run: |
+          cmake --preset x360-bringup-exc
+          cmake --build --preset x360-bringup-exc 2>&1 | tee exceptions_build.log
+          test ${PIPESTATUS[0]} -eq 0
+
+      - uses: actions/upload-artifact@v4
+        if: steps.exc.outcome == 'success'
+        with:
+          name: oc_bringup_exc-xex
+          path: build/x360-exc/oc_bringup_exc.xex
+
+      # Syntax-only pass over the shared game code. Never fails the job: its output is the port's work list.
+      - name: Compile check of the shared game code (informational)
+        continue-on-error: true
+        run: |
+          cmake --build build/x360-bringup --target oc_compile_check -- -k 0 > compile_check.log 2>&1 || true
+          grep -c " error: " compile_check.log > error_count.txt || true
+          echo "errors: $(cat error_count.txt)"
+          { echo "== headers que nao existem (nome, quantos arquivos pedem) =="
+            grep -E "fatal error: .*No such file" compile_check.log | sed -E 's/.*fatal error: ([^:]+):.*/\1/' | sort | uniq -c | sort -rn | head -40
+            echo
+            echo "== erros mais comuns =="
+            grep " error: " compile_check.log | sed -E 's/^.*error: //' | sort | uniq -c | sort -rn | head -40
+          } > compile_check_summary.txt
+          cat compile_check_summary.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compile-check
+          path: |
+            compile_check.log
+            compile_check_summary.txt
+            exceptions_build.log
+          if-no-files-found: ignore

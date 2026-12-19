@@ -161,6 +161,16 @@
       }
     },
     {
+      "name": "x360-bringup-exc",
+      "displayName": "Xbox 360 Bring-up with C++ exceptions probed",
+      "description": "Same smoke test, plus a try/catch probe. Builds oc_bringup_exc.xex.",
+      "inherits": "x360-bringup",
+      "binaryDir": "${sourceDir}/build/x360-exc",
+      "cacheVariables": {
+        "X360_PROBE_EXCEPTIONS": "ON"
+      }
+    },
+    {
       "name": "3ds-release",
       "displayName": "3DS Release (arm-none-eabi / ARM11)",
       "description": "Nintendo 3DS full-game Release build via devkitARM + libctru + citro3d. Set DEVKITPRO if not installed at C:/devkitPro.",
@@ -269,6 +279,12 @@
       "name": "x360-bringup",
       "displayName": "Build Xbox 360 Bring-up",
       "configurePreset": "x360-bringup",
+      "jobs": 0
+    },
+    {
+      "name": "x360-bringup-exc",
+      "displayName": "Build Xbox 360 Bring-up (exceptions)",
+      "configurePreset": "x360-bringup-exc",
       "jobs": 0
     },
     {
