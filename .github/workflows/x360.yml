@@ -1,0 +1,62 @@
+name: x360-bringup
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "cmake/x360.cmake"
+      - "src/x360/**"
+      - ".github/workflows/x360.yml"
+
+env:
+  XSDK_DIR: ${{ github.workspace }}/../xsdk
+  XSDK_TOOLCHAIN: ${{ github.workspace }}/../xsdk-gcc
+
+jobs:
+  bringup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Packages from xsdk's docs/GETTING_STARTED.md, step 1 (Debian 13 names; Ubuntu's match).
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev \
+            curl xz-utils patch python3 cmake ninja-build git
+
+      - name: Clone xsdk
+        run: git clone --depth 1 https://github.com/xenosworks/xsdk.git "$XSDK_DIR"
+
+      # GCC 15.3 + binutils + newlib take about 9 minutes with 32 threads (far more on a runner),
+      # so the installed toolchain is cached. Bump the v1 to rebuild it.
+      - name: Toolchain cache
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.XSDK_TOOLCHAIN }}
+          key: xsdk-gcc-v1-${{ runner.os }}
+
+      - name: Build toolchain
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          cd "$XSDK_DIR"
+          PREFIX="$XSDK_TOOLCHAIN" WORK="$HOME/xsdk-gcc-work" JOBS=$(nproc) tools/toolchain/build.sh
+
+      # make builds build/libxsdk.a, which titles link (GETTING_STARTED step 5/8).
+      - name: Build xsdk
+        run: |
+          cd "$XSDK_DIR"
+          make -j$(nproc) TOOLCHAIN="$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-"
+
+      - name: Configure bring-up
+        run: cmake --preset x360-bringup
+
+      - name: Build bring-up
+        run: cmake --build --preset x360-bringup
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oc_bringup-xex
+          path: build/x360-bringup/*.xex
+          if-no-files-found: error
