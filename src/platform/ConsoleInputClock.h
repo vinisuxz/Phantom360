@@ -2,7 +2,7 @@
 
 #include "platform/PlatformConfig.h"
 
-#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(PSP_PLATFORM) || PLATFORM_PSP || PLATFORM_PC
+#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(PSP_PLATFORM) || PLATFORM_PSP || PLATFORM_PC || PLATFORM_X360
 
 #if defined(PS2_PLATFORM) || defined(PSP_PLATFORM) || PLATFORM_PSP
 #include "platform/time.h"
