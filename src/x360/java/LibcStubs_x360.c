@@ -12,3 +12,11 @@ int execve(const char *path, char *const argv[], char *const envp[])
 	return -1;
 }
 pid_t wait(int *status) { (void)status; errno = ECHILD; return -1; }
+
+#include <sys/times.h>
+clock_t times(struct tms *buf)
+{
+	if (buf) { buf->tms_utime = buf->tms_stime = buf->tms_cutime = buf->tms_cstime = 0; }
+	errno = ENOSYS;
+	return (clock_t)-1;
+}

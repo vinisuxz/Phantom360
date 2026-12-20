@@ -146,6 +146,7 @@ if(X360_LINK_PROBE)
     file(GLOB_RECURSE X360_SHIM_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/x360/java/*.cpp"
         "${CMAKE_SOURCE_DIR}/src/x360/java/*.c"
+        "${CMAKE_SOURCE_DIR}/src/x360/lwjgl/*.cpp"
     )
     list(APPEND X360_PROBE_SOURCES ${X360_SHIM_SOURCES})
     # zlib + minizip, built straight from the fetched tree (CI clones v1.3.1).
