@@ -148,6 +148,7 @@ if(X360_LINK_PROBE)
         "${CMAKE_SOURCE_DIR}/src/x360/java/*.c"
         "${CMAKE_SOURCE_DIR}/src/x360/lwjgl/*.cpp"
         "${CMAKE_SOURCE_DIR}/src/x360/minecraft/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/x360/render/*.cpp"
     )
     list(APPEND X360_PROBE_SOURCES ${X360_SHIM_SOURCES})
     # zlib + minizip, built straight from the fetched tree (CI clones v1.3.1).
@@ -185,6 +186,7 @@ if(X360_LINK_PROBE)
         HAVE_STDINT_H=1
         USE_FILE32API
         MBEDTLS_CONFIG_FILE="OptiCraftConsoleMbedtlsConfig.h"
+        OC_X360_SHADER_HEADER="oc_game_probe_shaders.h"
     )
     target_include_directories(oc_game_probe PRIVATE
         "${CMAKE_SOURCE_DIR}/src"
@@ -210,6 +212,10 @@ if(X360_LINK_PROBE)
         endforeach()
         target_link_libraries(oc_game_probe PRIVATE mbedtls mbedx509 mbedcrypto)
     endif()
+    # Fixed-function stand-in shaders; xsdk writes oc_game_probe_shaders.h.
+    xsdk_add_shaders(oc_game_probe
+        "${CMAKE_SOURCE_DIR}/src/x360/render/shaders/uber.vert"
+        "${CMAKE_SOURCE_DIR}/src/x360/render/shaders/uber.frag")
     xsdk_add_xex(oc_game_probe)
     message(STATUS "Xbox 360 link probe: oc_game_probe (expected to fail linking until the backends exist)")
 endif()

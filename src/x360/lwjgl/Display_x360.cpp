@@ -8,6 +8,7 @@
 
 #include "lwjgl/Display.h"
 
+#include "x360/render/X360Render.h"
 #include "client/Minecraft.h"
 #include "net/minecraft/src/GuiScreen.h"
 
@@ -23,7 +24,7 @@ namespace lwjgl
 namespace Display
 {
 
-void create() { g_created = true; }
+void create() { g_created = xr::init(); }
 
 void setDisplayMode(const DisplayMode &) {}
 DisplayMode getDisplayMode() { return DisplayMode(kWidth, kHeight); }
@@ -48,7 +49,8 @@ void processMessages()
 
 void swapBuffers()
 {
-	// TODO(renderer): xsdk_gpu_resolve + xsdk_present_end/begin.
+	if (g_created)
+		xr::present();
 }
 
 void update(bool doProcessMessages)
