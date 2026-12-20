@@ -56,7 +56,7 @@ jobs:
           # v1.3.1: newer zlib's minizip ints.h stops in C++ ("no 64-bit integer"); 1.3.1 has none.
           git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git external/zlib
           git clone --depth 1 https://github.com/nothings/stb.git external/stb
-          git clone --depth 1 --branch v3.6.2 https://github.com/Mbed-TLS/mbedtls.git external/mbedtls
+          git clone --depth 1 --branch v3.6.2 --recurse-submodules --shallow-submodules https://github.com/Mbed-TLS/mbedtls.git external/mbedtls
 
       - name: Configure bring-up
         run: cmake --preset x360-bringup -DX360_COMPILE_CHECK=ON -DX360_LINK_PROBE=ON

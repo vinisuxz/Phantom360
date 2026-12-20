@@ -195,7 +195,7 @@ if(X360_LINK_PROBE)
         "${CMAKE_SOURCE_DIR}/cmake/mbedtls"
     )
     # Mbed TLS with the same console overlay the Wii/PS2 builds use.
-    if(EXISTS "${CMAKE_SOURCE_DIR}/external/mbedtls/CMakeLists.txt")
+    if(EXISTS "${CMAKE_SOURCE_DIR}/external/mbedtls/CMakeLists.txt" AND EXISTS "${CMAKE_SOURCE_DIR}/external/mbedtls/framework/CMakeLists.txt")
         set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
         set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
         set(USE_STATIC_MBEDTLS_LIBRARY ON CACHE BOOL "" FORCE)
