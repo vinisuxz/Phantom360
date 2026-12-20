@@ -8,7 +8,7 @@
 class GLAllocation
 {
 public:
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
     static int_t generateDisplayLists(int_t count);
     static void deleteDisplayLists(int_t first);
     // Index of the [base, count] pair whose base is `first` in the flat pair
@@ -28,7 +28,7 @@ public:
     static void deleteTexturesAndDisplayLists();
 
 private:
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
     static std::vector<int_t> displayLists;
 #endif
     static std::vector<int_t> textureNames;

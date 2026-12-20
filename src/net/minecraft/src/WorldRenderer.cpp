@@ -88,7 +88,7 @@ WorldRenderer::WorldRenderer(World *world, std::vector<TileEntity *> *tileEntiti
 	worldObj      = world;
 	tileEntities  = tileEntitiesIn;
 	sizeWidth = sizeHeight = sizeDepth = size;
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	glRenderList = glListId;
 #else
 	(void)glListId;
@@ -123,7 +123,7 @@ WorldRenderer::WorldRenderer(World *world, std::vector<TileEntity *> *tileEntiti
 #endif
 	isVisible      = true;
 	isInFrustum    = false;
-#if PLATFORM_PC || PLATFORM_PS2 || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_PS2 || PLATFORM_PSP || PLATFORM_X360
 	isFullyInFrustum = false;
 #endif
 #if PLATFORM_PC_LEGACY
@@ -262,7 +262,7 @@ void WorldRenderer::cleanup()
 	renderTerrainChunkHandlesDestroy(terrainChunkHandles);
 #endif
 
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	glRenderList = 0;
 #endif
 #if PLATFORM_PC
@@ -870,7 +870,7 @@ void WorldRenderer::callOcclusionQueryList()
 }
 #endif
 
-#if PLATFORM_PC || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_PSP || PLATFORM_X360
 int_t WorldRenderer::getGLCallListForPass(int_t pass)
 {
 	if (!isInFrustum)

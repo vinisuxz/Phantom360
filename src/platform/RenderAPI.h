@@ -345,7 +345,7 @@ void renderScaleDouble(double x, double y, double z);
 void renderFrustum(double left, double right, double bottom, double top, double nearValue, double farValue);
 void renderOrtho(double left, double right, double bottom, double top, double nearValue, double farValue);
 
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 // Desktop and GL-based console retained-mode compatibility.
 int renderGenerateDisplayLists(int count);
 void renderDeleteDisplayLists(int first, int count);

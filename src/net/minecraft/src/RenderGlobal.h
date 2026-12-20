@@ -164,7 +164,7 @@ private:
 #if (PLATFORM_PS2 || PLATFORM_WII || PLATFORM_PSP) && PLATFORM_CENTER_VERTICAL_RENDERERS
 	bool verticalWindowInitialized = false;
 #endif
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	int_t glRenderListBase = 0;
 #endif
 	Minecraft *mc = nullptr;

@@ -515,7 +515,7 @@ public:
 	int_t countedWaterCreatures = 0;
 
 private:
-#if PLATFORM_PC || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_PSP || PLATFORM_X360
 	// O(1) membership index for loadedEntityList. Entity collision queries run
 	// this check once per candidate, so the desktop PC (not just the legacy
 	// profile) must not fall back to the linear std::find path: explosions

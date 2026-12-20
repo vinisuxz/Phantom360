@@ -54,7 +54,7 @@ bool reservedCaptureKey(int_t key)
 
 std::string capturePrompt()
 {
-#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
     return uiText("Press a button...");
 #else
     return uiText("Press a key...");
@@ -301,7 +301,7 @@ void LegacyControlsScreen::keyTyped(char_t c, int_t key)
 
 void LegacyControlsScreen::mouseClicked(int_t x, int_t y, int_t button)
 {
-#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP
+#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP && !PLATFORM_X360
     if (captureRow >= 0)
     {
         applyCapturedKey(-100 + button);

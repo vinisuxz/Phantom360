@@ -26,7 +26,7 @@ private:
     double viewerX;
     double viewerY;
     double viewerZ;
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
     std::vector<int_t> displayListIds;
 #elif PLATFORM_WII
     struct TerrainRenderEntry

@@ -51,7 +51,7 @@ public:
 #if PLATFORM_PC || PLATFORM_3DS
 	void callOcclusionQueryList();
 #endif
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	int_t getGLCallListForPass(int_t pass);
 #endif
 #if defined(WII_PLATFORM) || defined(PS2_PLATFORM)
@@ -104,7 +104,7 @@ public:
 	// work.
 	bool terrainStepDidWork = false;
 #endif
-#if PLATFORM_PC_LEGACY || PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC_LEGACY || PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	bool hasPublishedTerrain() const { return isInitialized; }
 	int_t getTotalMeshVertexCount() const
 	{
@@ -202,7 +202,7 @@ public:
 #endif
 	bool isVisible;
 	bool isInFrustum;
-#if PLATFORM_PC || PLATFORM_PS2 || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_PS2 || PLATFORM_PSP || PLATFORM_X360
 	// Stronger than isInFrustum: PS2 uses it for its clip fast path and desktop
 	// Fancy Occlusion uses it to avoid querying boxes that cross a frustum plane.
 	bool isFullyInFrustum;
@@ -247,7 +247,7 @@ public:
 #endif
 
 private:
-#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	int_t glRenderList;
 #endif
 #if PLATFORM_PC

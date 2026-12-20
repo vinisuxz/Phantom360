@@ -1,6 +1,6 @@
 #include "ModelRenderer.h"
 
-#if PLATFORM_PC || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_PSP || PLATFORM_X360
 #include "GLAllocation.h"
 #endif
 #include "ModelBase.h"

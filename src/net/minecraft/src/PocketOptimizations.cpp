@@ -46,7 +46,7 @@ float particleRenderDistance()
 
 int_t maxParticlesPerLayer(int_t platformLimit)
 {
-#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	const int_t cap = 128;
 #else
 	const int_t cap = 512;
@@ -63,7 +63,7 @@ int_t randomDisplayProbeCount(int_t platformProbes)
 {
 	if (platformProbes <= 0)
 		return 0;
-#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	const int_t divisor = 2;
 #else
 	const int_t divisor = 4;

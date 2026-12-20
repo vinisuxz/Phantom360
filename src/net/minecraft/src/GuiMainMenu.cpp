@@ -461,7 +461,7 @@ void GuiMainMenu::initGui()
     viewportTexture = -1;
     legacyPanoramaAvailable = mc->renderEngine != nullptr &&
         mc->renderEngine->hasResource(legacyPanoramaResourcePath(mc->renderEngine));
-#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP
+#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP && !PLATFORM_X360
     // Always keep the 256x256 viewport texture, even when the legacy panorama
     // asset exists: it is only used when legacyUI is on, while the non-legacy
     // title screen still needs the blur path. Skipping the allocation made

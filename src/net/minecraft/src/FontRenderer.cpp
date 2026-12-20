@@ -9,7 +9,7 @@
 #include "java/String.h"
 #include "java/Arithmetic.h"
 #include "platform/PlatformConfig.h"
-#if PLATFORM_PC || PLATFORM_PSP
+#if PLATFORM_PC || PLATFORM_PSP || PLATFORM_X360
 #include "GLAllocation.h"
 #endif
 #include "GameSettings.h"

@@ -250,7 +250,7 @@ jstring GuiScreen::getClipboardString()
 {
 	// GLFW clipboard; the string is owned by GLFW until the next clipboard
 	// call, so copy it out immediately.
-#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP
+#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP && !PLATFORM_X360
 	const char *text = glfwGetClipboardString(lwjgl::GLContext::detail::getWindow());
 	if (text != nullptr)
 		return std::string(text);
@@ -260,7 +260,7 @@ jstring GuiScreen::getClipboardString()
 
 void GuiScreen::setClipboardString(const std::string &text)
 {
-#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP
+#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP && !PLATFORM_X360
 	glfwSetClipboardString(lwjgl::GLContext::detail::getWindow(), text.c_str());
 #else
 	(void)text;
@@ -503,7 +503,7 @@ bool GuiScreen::isJavaUiKeyboardNavigationEnabled() const
 		return false;
 	if (platformPadRebindExclusive() || platformContainerNavigationActive())
 		return false;
-#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 	if (platformTextInputExclusive())
 		return false;
 #endif
