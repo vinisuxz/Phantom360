@@ -1,4 +1,4 @@
-#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(PLATFORM_PSP)
+#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(PLATFORM_PSP) || defined(X360_PLATFORM)
 
 #include "platform/storage/PosixFileSystem.h"
 #include "platform/storage/PathUtils.h"

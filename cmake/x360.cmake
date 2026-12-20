@@ -143,6 +143,21 @@ if(X360_LINK_PROBE)
         "${CMAKE_SOURCE_DIR}/src/platform/*_X360.cpp"
     )
     list(APPEND X360_PROBE_SOURCES ${X360_BACKEND_SOURCES})
+    # Java-layer shims (File, Resource, Runtime); tools/ holds the stand-alone titles.
+    file(GLOB_RECURSE X360_SHIM_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/src/x360/java/*.cpp"
+    )
+    list(APPEND X360_PROBE_SOURCES ${X360_SHIM_SOURCES})
+    # zlib + minizip, built straight from the fetched tree (CI clones v1.3.1).
+    # Skipped silently when external/zlib is empty, so a bare checkout still configures.
+    if(EXISTS "${CMAKE_SOURCE_DIR}/external/zlib/zlib.h")
+        foreach(_z IN ITEMS adler32 compress crc32 deflate infback inffast inflate inftrees trees uncompr zutil)
+            list(APPEND X360_PROBE_SOURCES "${CMAKE_SOURCE_DIR}/external/zlib/${_z}.c")
+        endforeach()
+        foreach(_z IN ITEMS ioapi unzip zip)
+            list(APPEND X360_PROBE_SOURCES "${CMAKE_SOURCE_DIR}/external/zlib/contrib/minizip/${_z}.c")
+        endforeach()
+    endif()
     mcbeta_exclude_sources(X360_PROBE_SOURCES "[/\\]java[/\\]JavaNetwork\\.cpp$")
     mcbeta_exclude_remote_stats_sources(X360_PROBE_SOURCES)
 

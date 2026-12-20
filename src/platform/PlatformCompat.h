@@ -109,7 +109,7 @@ inline void delay(uint32_t ms)
 #endif
 }
 
-#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(PSP_PLATFORM) || defined(PSP) || defined(__PSP__)
+#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(PSP_PLATFORM) || defined(PSP) || defined(__PSP__) || defined(X360_PLATFORM)
 inline void setSmoothInputThreadPriority(bool enabled)
 {
     // C6's Smooth Input is a JVM main-thread priority tweak. The console ports
