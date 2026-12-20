@@ -13,11 +13,11 @@
 #include "pc/lwjgl/Mouse.h"
 #include "platform/PlatformTuning.h"
 #include "platform/Input.h"
-#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP
+#if !PLATFORM_PS2 && !PLATFORM_WII && !PLATFORM_3DS && !PLATFORM_PSP && !PLATFORM_X360
 #include <GLFW/glfw3.h>
 #include "pc/lwjgl/GLContext.h"
 #endif
-#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 #include "VirtualKeyboard.h"
 #include "ContainerSlotNavigator.h"
 #include "GuiContainer.h"

@@ -206,6 +206,30 @@ bool fetchHttpRequest(const std::string &host, const std::vector<std::string> &f
         std::vector<std::string> candidateIps;
 
         // Try DNS lookup first
+#if defined(X360_PLATFORM)
+        // xsdk has getaddrinfo (through XAM's DNS) but no gethostbyname/inet_ntoa.
+        bool dnsResolved = false;
+        {
+            struct addrinfo hints{};
+            hints.ai_family = AF_INET;
+            hints.ai_socktype = SOCK_STREAM;
+            struct addrinfo *res = nullptr;
+            if (::getaddrinfo(currentHost.c_str(), nullptr, &hints, &res) == 0 && res != nullptr)
+            {
+                char ipBuf[INET_ADDRSTRLEN] = {};
+                const struct sockaddr_in *sin = reinterpret_cast<const struct sockaddr_in *>(res->ai_addr);
+                if (::inet_ntop(AF_INET, &sin->sin_addr, ipBuf, sizeof(ipBuf)) != nullptr)
+                {
+                    candidateIps.push_back(std::string(ipBuf));
+                    dnsResolved = true;
+                    MC_LOG_INFO("skins", "[SkinDownloader] DNS resolved %s -> %s\n", currentHost.c_str(), ipBuf);
+                }
+                ::freeaddrinfo(res);
+            }
+        }
+        if (!dnsResolved)
+        {
+#else
         struct hostent *he = gethostbyname(currentHost.c_str());
         if (he != nullptr && he->h_addr_list != nullptr && he->h_addr_list[0] != nullptr)
         {
@@ -219,6 +243,7 @@ bool fetchHttpRequest(const std::string &host, const std::vector<std::string> &f
         }
         else
         {
+#endif
             MC_LOG_WARN("skins", "[SkinDownloader] DNS lookup failed for %s, using fallback IPs\n", currentHost.c_str());
         }
 
@@ -266,7 +291,16 @@ bool fetchHttpRequest(const std::string &host, const std::vector<std::string> &f
             std::memset(&target, 0, sizeof(target));
             target.sin_family = AF_INET;
             target.sin_port = htons(static_cast<unsigned short>(currentPort));
+#if defined(X360_PLATFORM)
+            if (::inet_pton(AF_INET, ip.c_str(), &target.sin_addr) != 1)
+            {
+                ::close(sock);
+                sock = -1;
+                continue;
+            }
+#else
             target.sin_addr.s_addr = inet_addr(ip.c_str());
+#endif
 
             // BLOCKING connect -- required on PS2 lwIP to emit SYN packets!
             int conn = ::connect(sock, reinterpret_cast<sockaddr *>(&target), sizeof(target));

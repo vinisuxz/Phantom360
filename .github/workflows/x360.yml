@@ -48,11 +48,12 @@ jobs:
           make -j$(nproc) TOOLCHAIN="$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-"
 
       # The OptiCraft submodules are empty in this repository; the compile check needs these two.
-      - name: Fetch zlib and stb
+      - name: Fetch zlib, stb and mbedtls
         run: |
-          rm -rf external/zlib external/stb
+          rm -rf external/zlib external/stb external/mbedtls
           git clone --depth 1 https://github.com/madler/zlib.git external/zlib
           git clone --depth 1 https://github.com/nothings/stb.git external/stb
+          git clone --depth 1 --branch v3.6.2 https://github.com/Mbed-TLS/mbedtls.git external/mbedtls
 
       - name: Configure bring-up
         run: cmake --preset x360-bringup -DX360_COMPILE_CHECK=ON

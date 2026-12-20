@@ -50,6 +50,17 @@
 #  endif
 #endif
 
+// Xbox 360 (xsdk, PowerPC Xenon). Defined by cmake/x360.cmake. Not a member of
+// the low-end console lists below: with 512 MB and three 3.2 GHz cores it takes
+// the defaults of those feature switches, and only leaves the desktop (PC) side.
+#ifndef PLATFORM_X360
+#  if defined(X360_PLATFORM)
+#    define PLATFORM_X360 1
+#  else
+#    define PLATFORM_X360 0
+#  endif
+#endif
+
 #ifndef PLATFORM_PSP
 #  if defined(PSP_PLATFORM) || defined(PSP) || defined(__PSP__)
 #    define PLATFORM_PSP 1
@@ -255,7 +266,7 @@
 #endif
 
 #ifndef PLATFORM_PC
-#  if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#  if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 #    define PLATFORM_PC 0
 #  else
 #    define PLATFORM_PC 1

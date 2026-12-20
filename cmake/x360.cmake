@@ -98,8 +98,15 @@ if(X360_COMPILE_CHECK)
         -fno-trapping-math
     )
     target_compile_definitions(oc_compile_check PRIVATE
+        X360_PLATFORM
         OC_X360_COMPILE_CHECK=1
         MC_LOG_LEVEL=0
+        # minizip's ints.h stops with "no 64-bit integer" in C++ without this one;
+        # USE_FILE32API is what the Wii target defines for minizip (no fopen64 in newlib).
+        HAVE_STDINT_H=1
+        USE_FILE32API
+        # Same console overlay the Wii/PS2 builds use, so both sides agree on the ABI.
+        MBEDTLS_CONFIG_FILE="OptiCraftConsoleMbedtlsConfig.h"
     )
     target_include_directories(oc_compile_check PRIVATE
         "${CMAKE_SOURCE_DIR}/src"
@@ -108,6 +115,8 @@ if(X360_COMPILE_CHECK)
         "${CMAKE_SOURCE_DIR}/external/stb"
         "${CMAKE_SOURCE_DIR}/external/zlib"
         "${CMAKE_SOURCE_DIR}/external/zlib/contrib/minizip"
+        "${CMAKE_SOURCE_DIR}/external/mbedtls/include"
+        "${CMAKE_SOURCE_DIR}/cmake/mbedtls"
     )
     message(STATUS "Xbox 360 compile check: oc_compile_check (syntax-only, shared game code)")
 endif()

@@ -6,7 +6,7 @@
 #include <fstream>
 #include <vector>
 
-#if !defined(PS2_PLATFORM) && !defined(WII_PLATFORM) && !defined(CTR_PLATFORM) && !defined(__PSP__) && !defined(NO_NETWORK)
+#if !defined(PS2_PLATFORM) && !defined(WII_PLATFORM) && !defined(CTR_PLATFORM) && !defined(__PSP__) && !defined(X360_PLATFORM) && !defined(NO_NETWORK)
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -101,7 +101,7 @@ bool isIpLiteral(const std::string &host)
 	return hasDot;
 }
 
-#if !defined(PS2_PLATFORM) && !defined(WII_PLATFORM) && !defined(CTR_PLATFORM) && !defined(__PSP__) && !defined(NO_NETWORK) && !defined(_WIN32)
+#if !defined(PS2_PLATFORM) && !defined(WII_PLATFORM) && !defined(CTR_PLATFORM) && !defined(__PSP__) && !defined(X360_PLATFORM) && !defined(NO_NETWORK) && !defined(_WIN32)
 bool buildSrvQuery(const std::string &qname, uint16_t id, std::vector<uint8_t> &out)
 {
 	if (qname.empty() || qname.size() > 240)
@@ -252,7 +252,7 @@ SrvResolution resolveMinecraftSrv(const std::string &host, int defaultPort, bool
 	if (host.empty() || isIpLiteral(host))
 		return res;
 
-#if !defined(PS2_PLATFORM) && !defined(WII_PLATFORM) && !defined(CTR_PLATFORM) && !defined(__PSP__) && !defined(NO_NETWORK)
+#if !defined(PS2_PLATFORM) && !defined(WII_PLATFORM) && !defined(CTR_PLATFORM) && !defined(__PSP__) && !defined(X360_PLATFORM) && !defined(NO_NETWORK)
 #ifdef _WIN32
 	HMODULE dnsMod = ::LoadLibraryA("dnsapi.dll");
 	if (dnsMod != nullptr)
