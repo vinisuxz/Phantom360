@@ -4,8 +4,10 @@ on:
   workflow_dispatch:
   push:
     paths:
-      - "cmake/x360.cmake"
-      - "src/x360/**"
+      - "cmake/**"
+      - "src/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
       - ".github/workflows/x360.yml"
 
 env:
@@ -57,7 +59,7 @@ jobs:
           git clone --depth 1 --branch v3.6.2 https://github.com/Mbed-TLS/mbedtls.git external/mbedtls
 
       - name: Configure bring-up
-        run: cmake --preset x360-bringup -DX360_COMPILE_CHECK=ON
+        run: cmake --preset x360-bringup -DX360_COMPILE_CHECK=ON -DX360_LINK_PROBE=ON
 
       - name: Build bring-up
         run: cmake --build --preset x360-bringup
@@ -99,6 +101,23 @@ jobs:
           } > compile_check_summary.txt
           cat compile_check_summary.txt
 
+      # Really compiles the shared game code and links it with an empty main(). It is expected NOT to link:
+      # the "undefined reference" list is what the X360 platform backends still have to provide.
+      - name: Link probe of the shared game code (informational)
+        continue-on-error: true
+        run: |
+          # LC_ALL=C keeps the linker's quotes ASCII (`name'), which the greps below rely on.
+          LC_ALL=C cmake --build build/x360-bringup --target oc_game_probe -- -k 0 > link_probe.log 2>&1 || true
+          echo "erros de compilacao: $(grep -c ' error: ' link_probe.log || true)"
+          # Every undefined reference, counted by symbol, then demangled.
+          grep -oE "undefined reference to .[^']+'" link_probe.log | sed -E "s/undefined reference to .//; s/'$//" | sort | uniq -c | sort -rn > undefined_raw.txt || true
+          c++filt < undefined_raw.txt > undefined_symbols_all.txt
+          # Third-party symbols are expected (zlib, minizip, mbedtls, stb are not compiled into the probe).
+          grep -E "mbedtls_|inflate|deflate|unz|zip|zlib|crc32|adler32|stbi" undefined_symbols_all.txt > undefined_deps.txt || true
+          grep -vE "mbedtls_|inflate|deflate|unz|zip|zlib|crc32|adler32|stbi" undefined_symbols_all.txt > undefined_platform.txt || true
+          echo "simbolos indefinidos da plataforma: $(wc -l < undefined_platform.txt)"
+          head -60 undefined_platform.txt
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -107,4 +126,7 @@ jobs:
             compile_check.log
             compile_check_summary.txt
             exceptions_build.log
+            link_probe.log
+            undefined_platform.txt
+            undefined_deps.txt
           if-no-files-found: ignore

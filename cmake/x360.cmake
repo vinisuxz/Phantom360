@@ -28,6 +28,7 @@ option(X360_BRINGUP "Build only the Xbox 360 toolchain smoke test instead of the
 # .xex; the CI builds a second one with it on, and the link says if it can't.
 option(X360_PROBE_EXCEPTIONS "Probe C++ exceptions in the bring-up title" OFF)
 option(X360_COMPILE_CHECK "Add the oc_compile_check target (syntax-only, shared game code)" OFF)
+option(X360_LINK_PROBE "Add oc_game_probe: really compiles the shared game code and links it, to list the undefined symbols the X360 backends must provide" OFF)
 
 if(NOT X360_BRINGUP)
     message(FATAL_ERROR
@@ -119,4 +120,59 @@ if(X360_COMPILE_CHECK)
         "${CMAKE_SOURCE_DIR}/cmake/mbedtls"
     )
     message(STATUS "Xbox 360 compile check: oc_compile_check (syntax-only, shared game code)")
+endif()
+
+# --- Link probe of the shared game code ---------------------------------------
+# The compile check proves the shared code parses. This one compiles it for real
+# and links it with an empty main(): the linker's "undefined reference" list is
+# the exact contract the X360 platform backends (render, input, storage, sound,
+# network, ...) have to fulfil, and the probe is expected NOT to link until they
+# exist. zlib, minizip, mbedtls and stb are not compiled in, so their symbols show
+# up in the list too; the CI sorts those into a separate "dependencies" file.
+if(X360_LINK_PROBE)
+    file(GLOB_RECURSE X360_PROBE_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/src/java/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/java/*.c"
+        "${CMAKE_SOURCE_DIR}/src/net/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/util/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/client/*.cpp"
+    )
+    mcbeta_exclude_sources(X360_PROBE_SOURCES "[/\\]java[/\\]JavaNetwork\\.cpp$")
+    mcbeta_exclude_remote_stats_sources(X360_PROBE_SOURCES)
+
+    add_executable(oc_game_probe EXCLUDE_FROM_ALL
+        ${X360_PROBE_SOURCES}
+        "${CMAKE_SOURCE_DIR}/src/x360/tools/X360ProbeMain.cpp"
+    )
+    set_target_properties(oc_game_probe PROPERTIES
+        CXX_STANDARD 17
+        CXX_STANDARD_REQUIRED YES
+        CXX_EXTENSIONS NO
+    )
+    target_compile_features(oc_game_probe PRIVATE cxx_std_17)
+    target_compile_options(oc_game_probe PRIVATE
+        $<$<COMPILE_LANGUAGE:CXX>:-frtti>
+        -fno-math-errno
+        -fno-trapping-math
+    )
+    target_compile_definitions(oc_game_probe PRIVATE
+        X360_PLATFORM
+        OC_X360_COMPILE_CHECK=1
+        MC_LOG_LEVEL=0
+        HAVE_STDINT_H=1
+        USE_FILE32API
+        MBEDTLS_CONFIG_FILE="OptiCraftConsoleMbedtlsConfig.h"
+    )
+    target_include_directories(oc_game_probe PRIVATE
+        "${CMAKE_SOURCE_DIR}/src"
+        "${CMAKE_SOURCE_DIR}/src/pc"
+        "${CMAKE_SOURCE_DIR}/src/net/minecraft/src"
+        "${CMAKE_SOURCE_DIR}/external/stb"
+        "${CMAKE_SOURCE_DIR}/external/zlib"
+        "${CMAKE_SOURCE_DIR}/external/zlib/contrib/minizip"
+        "${CMAKE_SOURCE_DIR}/external/mbedtls/include"
+        "${CMAKE_SOURCE_DIR}/cmake/mbedtls"
+    )
+    xsdk_add_xex(oc_game_probe)
+    message(STATUS "Xbox 360 link probe: oc_game_probe (expected to fail linking until the backends exist)")
 endif()
