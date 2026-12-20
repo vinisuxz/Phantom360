@@ -135,7 +135,6 @@ if(X360_LINK_PROBE)
     # The undefined-symbol list therefore shrinks as backends are written.
     mcbeta_collect_common_sources(X360_PROBE_SOURCES)
     mcbeta_exclude_sources(X360_PROBE_SOURCES
-        "[/\\\\]src[/\\\\]external[/\\\\]"
         "[/\\\\](RenderAPI|RenderTerrainAPI)_(PC|GL|GX_WII|GS_PS2|CTR_3DS|PSP)\\.cpp$"
         "[/\\\\](SoundManager|StorageBackend|InputBackend|LegacyControlPromptBackend|Resources|Diagnostics|GameSettingsBackend|PlatformUserSettings|Profiler|ClientProfilerBackend|ClientPlatformPolicy|ScreenshotBackend|RenderLightingProfile|TextureResidencyPolicy|AuthBackend)_(PC|WII|PS2|3DS|PSP)\\.cpp$"
     )
@@ -146,6 +145,7 @@ if(X360_LINK_PROBE)
     # Java-layer shims (File, Resource, Runtime); tools/ holds the stand-alone titles.
     file(GLOB_RECURSE X360_SHIM_SOURCES CONFIGURE_DEPENDS
         "${CMAKE_SOURCE_DIR}/src/x360/java/*.cpp"
+        "${CMAKE_SOURCE_DIR}/src/x360/java/*.c"
     )
     list(APPEND X360_PROBE_SOURCES ${X360_SHIM_SOURCES})
     # zlib + minizip, built straight from the fetched tree (CI clones v1.3.1).
@@ -194,6 +194,20 @@ if(X360_LINK_PROBE)
         "${CMAKE_SOURCE_DIR}/external/mbedtls/include"
         "${CMAKE_SOURCE_DIR}/cmake/mbedtls"
     )
+    # Mbed TLS with the same console overlay the Wii/PS2 builds use.
+    if(EXISTS "${CMAKE_SOURCE_DIR}/external/mbedtls/CMakeLists.txt")
+        set(ENABLE_PROGRAMS OFF CACHE BOOL "" FORCE)
+        set(ENABLE_TESTING OFF CACHE BOOL "" FORCE)
+        set(USE_STATIC_MBEDTLS_LIBRARY ON CACHE BOOL "" FORCE)
+        set(USE_SHARED_MBEDTLS_LIBRARY OFF CACHE BOOL "" FORCE)
+        set(MBEDTLS_FATAL_WARNINGS OFF CACHE BOOL "" FORCE)
+        add_subdirectory("${CMAKE_SOURCE_DIR}/external/mbedtls" "${CMAKE_BINARY_DIR}/mbedtls" EXCLUDE_FROM_ALL)
+        foreach(_t IN ITEMS mbedcrypto mbedx509 mbedtls)
+            target_compile_definitions(${_t} PRIVATE MBEDTLS_CONFIG_FILE="OptiCraftConsoleMbedtlsConfig.h")
+            target_include_directories(${_t} PUBLIC "${CMAKE_SOURCE_DIR}/cmake/mbedtls")
+        endforeach()
+        target_link_libraries(oc_game_probe PRIVATE mbedtls mbedx509 mbedcrypto)
+    endif()
     xsdk_add_xex(oc_game_probe)
     message(STATUS "Xbox 360 link probe: oc_game_probe (expected to fail linking until the backends exist)")
 endif()
