@@ -130,13 +130,19 @@ endif()
 # exist. zlib, minizip, mbedtls and stb are not compiled in, so their symbols show
 # up in the list too; the CI sorts those into a separate "dependencies" file.
 if(X360_LINK_PROBE)
-    file(GLOB_RECURSE X360_PROBE_SOURCES CONFIGURE_DEPENDS
-        "${CMAKE_SOURCE_DIR}/src/java/*.cpp"
-        "${CMAKE_SOURCE_DIR}/src/java/*.c"
-        "${CMAKE_SOURCE_DIR}/src/net/*.cpp"
-        "${CMAKE_SOURCE_DIR}/src/util/*.cpp"
-        "${CMAKE_SOURCE_DIR}/src/client/*.cpp"
+    # Shared game code + the shared platform layer (src/platform, src/mods), then
+    # drop every foreign backend and add the *_X360.cpp ones that exist so far.
+    # The undefined-symbol list therefore shrinks as backends are written.
+    mcbeta_collect_common_sources(X360_PROBE_SOURCES)
+    mcbeta_exclude_sources(X360_PROBE_SOURCES
+        "[/\\\\]src[/\\\\]external[/\\\\]"
+        "[/\\\\](RenderAPI|RenderTerrainAPI)_(PC|GL|GX_WII|GS_PS2|CTR_3DS|PSP)\\.cpp$"
+        "[/\\\\](SoundManager|StorageBackend|InputBackend|LegacyControlPromptBackend|Resources|Diagnostics|GameSettingsBackend|PlatformUserSettings|Profiler|ClientProfilerBackend|ClientPlatformPolicy|ScreenshotBackend|RenderLightingProfile|TextureResidencyPolicy|AuthBackend)_(PC|WII|PS2|3DS|PSP)\\.cpp$"
     )
+    file(GLOB_RECURSE X360_BACKEND_SOURCES CONFIGURE_DEPENDS
+        "${CMAKE_SOURCE_DIR}/src/platform/*_X360.cpp"
+    )
+    list(APPEND X360_PROBE_SOURCES ${X360_BACKEND_SOURCES})
     mcbeta_exclude_sources(X360_PROBE_SOURCES "[/\\]java[/\\]JavaNetwork\\.cpp$")
     mcbeta_exclude_remote_stats_sources(X360_PROBE_SOURCES)
 
