@@ -166,7 +166,7 @@ if(X360_LINK_PROBE)
 
     add_executable(oc_game_probe EXCLUDE_FROM_ALL
         ${X360_PROBE_SOURCES}
-        "${CMAKE_SOURCE_DIR}/src/x360/tools/X360ProbeMain.cpp"
+        "${CMAKE_SOURCE_DIR}/src/x360/main_x360.cpp"
     )
     set_target_properties(oc_game_probe PROPERTIES
         CXX_STANDARD 17
@@ -182,7 +182,7 @@ if(X360_LINK_PROBE)
     target_compile_definitions(oc_game_probe PRIVATE
         X360_PLATFORM
         OC_X360_COMPILE_CHECK=1
-        MC_LOG_LEVEL=0
+        MC_LOG_LEVEL=2
         HAVE_STDINT_H=1
         USE_FILE32API
         MBEDTLS_CONFIG_FILE="OptiCraftConsoleMbedtlsConfig.h"

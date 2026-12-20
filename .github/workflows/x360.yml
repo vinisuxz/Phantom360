@@ -143,6 +143,12 @@ jobs:
           head -60 undefined_platform.txt
 
       - uses: actions/upload-artifact@v4
+        with:
+          name: oc_game-xex
+          path: build/x360-bringup/oc_game_probe.xex
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: compile-check
