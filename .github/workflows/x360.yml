@@ -49,6 +49,30 @@ jobs:
           chmod +x tools/toolchain/*.sh tools/*.py || true
           make -j$(nproc) TOOLCHAIN="$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-"
 
+      # xsdk's shader pipeline (GLSL -> SPIR-V -> Xenos) needs glslang-xenon, version 16.3.0.
+      - name: glslang cache
+        id: gl
+        uses: actions/cache@v4
+        with:
+          path: ~/glslang-bin
+          key: glslang-xenon-v1-${{ runner.os }}
+
+      - name: Build glslang-xenon
+        if: steps.gl.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch xenon https://github.com/xenosworks/glslang-xenon.git ~/glslang-xenon
+          cd ~/glslang-xenon && python3 update_glslang_sources.py
+          cmake -S ~/glslang-xenon -B ~/glslang-xenon/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=ON \
+            -DSPIRV_SKIP_EXECUTABLES=ON -DGLSLANG_TESTS=OFF
+          cmake --build ~/glslang-xenon/build
+          mkdir -p ~/glslang-bin
+          cp ~/glslang-xenon/build/StandAlone/glslang ~/glslang-bin/
+
+      - name: Install glslang beside the toolchain
+        run: |
+          cp ~/glslang-bin/glslang "$XSDK_TOOLCHAIN/bin/"
+          "$XSDK_TOOLCHAIN/bin/glslang" --version | head -3
+
       # The OptiCraft submodules are empty in this repository; the compile check needs these two.
       - name: Fetch zlib, stb and mbedtls
         run: |
