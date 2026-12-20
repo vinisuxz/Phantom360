@@ -1,0 +1,26 @@
+name: assets
+
+# Builds assets.pak, newfeatures.pak and proto.pak with the repo's own script (it downloads the
+# Minecraft 1.2.5 client from Mojang's public API at run time). Run it by hand from the Actions tab.
+on:
+  workflow_dispatch:
+
+jobs:
+  paks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3 ffmpeg
+      - name: Build packs
+        run: python3 build_assets_gui.py --cli --out ./salida 2>&1 | tee assets_build.log
+      - name: List
+        run: ls -la salida
+      - uses: actions/upload-artifact@v4
+        with:
+          name: opticraft-assets
+          path: |
+            salida/*
+            assets_build.log
