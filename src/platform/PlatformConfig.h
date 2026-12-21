@@ -394,7 +394,7 @@ declares."
 // This is deliberately NOT tied to PLATFORM_CONSOLE_LOW: it is a backend
 // capability question, not a performance budget.
 #ifndef PLATFORM_FONT_IMMEDIATE
-#  if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#  if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 #    define PLATFORM_FONT_IMMEDIATE 1
 #  else
 #    define PLATFORM_FONT_IMMEDIATE 0
@@ -444,7 +444,7 @@ declares."
 // The 3DS feeds it from the touch screen, which is an absolute pointer on the
 // bottom LCD -- same consumer, third producer.
 #ifndef PLATFORM_SOFTWARE_CURSOR
-#  if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP
+#  if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360
 #    define PLATFORM_SOFTWARE_CURSOR 1
 #  else
 #    define PLATFORM_SOFTWARE_CURSOR 0
