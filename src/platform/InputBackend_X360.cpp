@@ -15,6 +15,7 @@
 #include "lwjgl/Mouse.h"
 
 #include "xsdk/kernel.h"
+#include "xsdk/log.h"
 
 namespace
 {
@@ -83,8 +84,37 @@ PadReading readPad()
 {
     PadReading out;
     INPUT_STATE state = {};
-    if (XamInputGetState(0, 0, &state) != ERROR_SUCCESS)
+    // Which user slot holds the pad depends on how the console assigned it; take the first that answers.
+    static std::uint32_t s_lastResult = 0xFFFFFFFFu;
+    static std::uint32_t s_lastButtons = 0xFFFFFFFFu;
+    static int s_logged = 0;
+    std::uint32_t result = 0xFFFFFFFFu;
+    int found = -1;
+    for (std::uint32_t user = 0; user < 4; ++user)
+    {
+        INPUT_STATE probe = {};
+        result = XamInputGetState(user, 0, &probe);
+        if (result == ERROR_SUCCESS)
+        {
+            state = probe;
+            found = static_cast<int>(user);
+            break;
+        }
+    }
+    if (static_cast<std::uint32_t>(found) != s_lastResult && s_logged < 40)
+    {
+        xsdk_log_write("x360 input: pad user %d (last result 0x%08X)", found, (unsigned)result);
+        s_lastResult = static_cast<std::uint32_t>(found);
+        ++s_logged;
+    }
+    if (found < 0)
         return out;
+    if (static_cast<std::uint32_t>(state.gamepad.buttons) != s_lastButtons && s_logged < 40)
+    {
+        xsdk_log_write("x360 input: buttons %04X", (unsigned)state.gamepad.buttons);
+        s_lastButtons = static_cast<std::uint32_t>(state.gamepad.buttons);
+        ++s_logged;
+    }
     out.connected = true;
     out.buttons = static_cast<std::uint32_t>(state.gamepad.buttons);
     out.leftTrigger = state.gamepad.left_trigger;

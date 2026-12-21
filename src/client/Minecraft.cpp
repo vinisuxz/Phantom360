@@ -2076,7 +2076,7 @@ void Minecraft::runTick()
         mouseTicksRan    = ticksRan + 10000;
     }
 
-#if PLATFORM_PC
+#if PLATFORM_PC || PLATFORM_X360
     // Translate gamepad button edges into the synthetic keyboard/mouse events
     // the queues below already understand. This has to run before a screen's
     // handleInput() drains them, and once per tick rather than once per frame,
