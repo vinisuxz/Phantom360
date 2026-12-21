@@ -53,6 +53,7 @@ bool s_ringOverflowLogged = false;
 bool s_frameOpen = false;
 std::uint32_t s_frameAddress = 0;
 std::uint32_t s_drawsThisFrame = 0;
+std::uint32_t s_lastDraws = 0;
 std::uint32_t s_frameNumber = 0;
 
 // ---- GL-visible state kept here ----
@@ -447,6 +448,15 @@ bool submit(const RenderInterleavedMesh& mesh, const GpuState& state, bool ident
 	xsdk_gpu_draw(ex.primitive, static_cast<std::uint32_t>(ex.order.size()));
 	texture::noteGpuBusy();
 	++s_drawsThisFrame;
+	// Diagnostics: the first draws of frames 40 and 41 (a menu is up by then) and a per-frame count.
+	if ((s_frameNumber == 40 || s_frameNumber == 41) && s_drawsThisFrame <= 80)
+		xsdk_log_write("x360 draw f%u #%u prim=%d verts=%u tex=%d(%d) lm=%d blend=%d(%d,%d) atest=%d(%d,%.2f) depth=%d/%d fog=%d brightness=%d",
+		               (unsigned)s_frameNumber, (unsigned)s_drawsThisFrame, (int)ex.primitive,
+		               (unsigned)ex.order.size(), state.boundTexture, state.texture2d ? 1 : 0,
+		               s_lightmapActive ? 1 : 0, state.blend ? 1 : 0, (int)state.blendSrc, (int)state.blendDst,
+		               state.alphaTest ? 1 : 0, (int)state.alphaFunc, (double)state.alphaRef,
+		               state.depthTest ? 1 : 0, state.depthWrite ? 1 : 0, state.fogEnabled ? 1 : 0,
+		               mesh.hasBrightness ? 1 : 0);
 	return true;
 }
 
@@ -552,8 +562,12 @@ bool present()
 	xsdk_present_end();
 	texture::noteGpuBusy();
 	s_ringIndex = (s_ringIndex + 1) % kBuffers;
+	s_lastDraws = s_drawsThisFrame;
 	s_frameOpen = false;
 	++s_frameNumber;
+	if (s_frameNumber == 1 || s_frameNumber == 40 || s_frameNumber % 600 == 0)
+		xsdk_log_write("x360 render: frame %u presented, %u draws in the last", (unsigned)s_frameNumber,
+		               (unsigned)s_lastDraws);
 	return true;
 }
 
