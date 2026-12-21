@@ -449,14 +449,14 @@ bool submit(const RenderInterleavedMesh& mesh, const GpuState& state, bool ident
 	texture::noteGpuBusy();
 	++s_drawsThisFrame;
 	// Diagnostics: the first draws of frames 40 and 41 (a menu is up by then) and a per-frame count.
-	if ((s_frameNumber == 40 || s_frameNumber == 41) && s_drawsThisFrame <= 80)
-		xsdk_log_write("x360 draw f%u #%u prim=%d verts=%u tex=%d(%d) lm=%d blend=%d(%d,%d) atest=%d(%d,%.2f) depth=%d/%d fog=%d brightness=%d",
+	if ((s_frameNumber == 40 || s_frameNumber == 600 || s_frameNumber == 601) && s_drawsThisFrame <= 80)
+		xsdk_log_write("x360 draw f%u #%u prim=%d verts=%u tex=%d(%d) lm=%d blend=%d(%d,%d) atest=%d(%d,%.2f) depth=%d/%d fog=%d brightness=%d exists=%d",
 		               (unsigned)s_frameNumber, (unsigned)s_drawsThisFrame, (int)ex.primitive,
 		               (unsigned)ex.order.size(), state.boundTexture, state.texture2d ? 1 : 0,
 		               s_lightmapActive ? 1 : 0, state.blend ? 1 : 0, (int)state.blendSrc, (int)state.blendDst,
 		               state.alphaTest ? 1 : 0, (int)state.alphaFunc, (double)state.alphaRef,
 		               state.depthTest ? 1 : 0, state.depthWrite ? 1 : 0, state.fogEnabled ? 1 : 0,
-		               mesh.hasBrightness ? 1 : 0);
+		               mesh.hasBrightness ? 1 : 0, texture::exists(state.boundTexture) ? 1 : 0);
 	return true;
 }
 
