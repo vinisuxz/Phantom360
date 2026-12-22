@@ -1,6 +1,6 @@
 #pragma once
 
-#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(PSP_PLATFORM) || PLATFORM_PSP
+#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(X360_PLATFORM) || defined(CTR_PLATFORM) || defined(PSP_PLATFORM) || PLATFORM_PSP
 
 #include "Gui.h"
 #include "java/Type.h"

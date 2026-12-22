@@ -182,7 +182,7 @@ if(X360_LINK_PROBE)
     target_compile_definitions(oc_game_probe PRIVATE
         X360_PLATFORM
         OC_X360_COMPILE_CHECK=1
-        MC_LOG_LEVEL=2
+        MC_LOG_LEVEL=1
         HAVE_STDINT_H=1
         USE_FILE32API
         MBEDTLS_CONFIG_FILE="OptiCraftConsoleMbedtlsConfig.h"

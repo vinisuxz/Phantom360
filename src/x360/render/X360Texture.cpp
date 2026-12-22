@@ -23,6 +23,8 @@ struct Record
 	int height = 0;
 	bool blur = false;
 	bool clamp = false;
+	int dirtyFirst = 0;  // rows not yet pushed to the GPU (lazy: coalesces the animated-tile uploads)
+	int dirtyEnd = 0;    // exclusive; dirtyFirst >= dirtyEnd means clean
 	std::vector<std::uint8_t> shadow; // width*height*4, RGBA bytes
 };
 
@@ -60,7 +62,6 @@ void pushRows(Record& record, int firstRow, int rowCount)
 {
 	if (rowCount <= 0)
 		return;
-	waitIfBusy();
 	const std::uint8_t* data = record.shadow.data() + static_cast<std::size_t>(firstRow) * record.width * 4u;
 	xsdk_texture_upload_rows(&record.texture, 0, static_cast<std::uint32_t>(firstRow),
 	                         static_cast<std::uint32_t>(rowCount), data,
@@ -151,7 +152,17 @@ void upload(int id, int x, int y, int width, int height, const void* rgba)
 		std::memcpy(record.shadow.data() + (static_cast<std::size_t>(y + row) * record.width + x) * 4u,
 		            src + static_cast<std::size_t>(row) * width * 4u, static_cast<std::size_t>(width) * 4u);
 	}
-	pushRows(record, y, height);
+	// Defer the transfer to the first draw that samples the texture.
+	if (record.dirtyFirst >= record.dirtyEnd)
+	{
+		record.dirtyFirst = y;
+		record.dirtyEnd = y + height;
+	}
+	else
+	{
+		if (y < record.dirtyFirst) record.dirtyFirst = y;
+		if (y + height > record.dirtyEnd) record.dirtyEnd = y + height;
+	}
 }
 
 void resolve(int id, const XsdkTexture*& texture, const XsdkSamplerState*& sampler, float (&uvScale)[2])
@@ -161,8 +172,14 @@ void resolve(int id, const XsdkTexture*& texture, const XsdkSamplerState*& sampl
 	const auto it = s_records.find(id);
 	if (it != s_records.end())
 	{
-		texture = &it->second.texture;
-		sampler = &it->second.sampler;
+		Record& record = it->second;
+		if (record.dirtyFirst < record.dirtyEnd)
+		{
+			pushRows(record, record.dirtyFirst, record.dirtyEnd - record.dirtyFirst);
+			record.dirtyFirst = record.dirtyEnd = 0;
+		}
+		texture = &record.texture;
+		sampler = &record.sampler;
 		return;
 	}
 	ensureWhite();

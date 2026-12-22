@@ -137,7 +137,7 @@
 // movement code already expects. PC joins through its SDL3 gamepad backend
 // (InputBackend_PC), which cooks axes with the identical filter.
 #ifndef PLATFORM_DIRECT_ANALOG_MOVEMENT
-#  define PLATFORM_DIRECT_ANALOG_MOVEMENT (PLATFORM_PS2 || PLATFORM_3DS || PLATFORM_PC || PLATFORM_PSP)
+#  define PLATFORM_DIRECT_ANALOG_MOVEMENT (PLATFORM_PS2 || PLATFORM_3DS || PLATFORM_PC || PLATFORM_PSP || PLATFORM_X360)
 #endif
 
 // Async chunk generation, the Wii's streaming shape: a worker thread builds
@@ -243,7 +243,7 @@
 #endif
 
 #ifndef PLATFORM_HAS_VIRTUAL_KEYBOARD
-#  define PLATFORM_HAS_VIRTUAL_KEYBOARD (PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP)
+#  define PLATFORM_HAS_VIRTUAL_KEYBOARD (PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_PSP || PLATFORM_X360)
 #endif
 
 #ifndef PLATFORM_SIMPLE_TRANSPARENT_TERRAIN
