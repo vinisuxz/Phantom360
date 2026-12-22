@@ -46,6 +46,13 @@ constexpr int kTrackedButtons = static_cast<int>(sizeof(kButtonBits) / sizeof(kB
 constexpr int kTrackedTriggers = 2;
 
 constexpr float kStickDeadzone = 0.20f;
+constexpr float kCursorSpeed = 42.0f; // framebuffer pixels per tick at full deflection (squared response)
+
+// Menu cursor driven by the sticks. While the pointer owns the menu, A clicks
+// instead of pressing Enter; any D-pad press hands the menu back to selection.
+bool s_pointerMode = false;
+int s_cursorX = 640;
+int s_cursorY = 360;
 constexpr int kTriggerPressThreshold = 64; // 0..255
 constexpr int kMenuRepeatDelay = 8;
 constexpr int kMenuRepeatRate = 3;
@@ -157,7 +164,7 @@ PadAction menuAction(std::uint32_t bit)
 {
     switch (bit)
     {
-    case BIT_A:        return keyAction(lwjgl::Keyboard::KEY_RETURN);
+    case BIT_A:        return s_pointerMode ? mouseAction(0) : keyAction(lwjgl::Keyboard::KEY_RETURN);
     case BIT_B:        return keyAction(lwjgl::Keyboard::KEY_ESCAPE);
     case BIT_BACK:     return keyAction(lwjgl::Keyboard::KEY_ESCAPE);
     case BIT_START:    return keyAction(lwjgl::Keyboard::KEY_ESCAPE);
@@ -229,7 +236,7 @@ void emitPress(const PadAction &a)
     switch (a.kind)
     {
     case Kind::Key:         lwjgl::Keyboard::detail::pushKey(a.code, true); break;
-    case Kind::MouseButton: lwjgl::Mouse::detail::pushButton(a.code, true, 0, 0); break;
+    case Kind::MouseButton: lwjgl::Mouse::detail::pushButton(a.code, true, s_cursorX, s_cursorY); break;
     case Kind::Wheel:       lwjgl::Mouse::detail::pushWheel(a.code, 0, 0); break;
     case Kind::None:        break;
     }
@@ -240,7 +247,7 @@ void emitRelease(const PadAction &a)
     switch (a.kind)
     {
     case Kind::Key:         lwjgl::Keyboard::detail::pushKey(a.code, false); break;
-    case Kind::MouseButton: lwjgl::Mouse::detail::pushButton(a.code, false, 0, 0); break;
+    case Kind::MouseButton: lwjgl::Mouse::detail::pushButton(a.code, false, s_cursorX, s_cursorY); break;
     case Kind::Wheel:
     case Kind::None:        break;
     }
@@ -355,11 +362,50 @@ void platformPollGamepad(bool menuContext)
             s_textPressed |= textBits;
         if (!freshPad)
         {
-            const PadAction target = menuContext ? menuAction(bit) : gameplayAction(bit);
+            // While the on-screen keyboard owns the pad its own handler reads the text
+            // bits: A types a letter, Start confirms. Synthetic Enter/Escape on top of that
+            // would submit or close the field behind the player's back.
+            if (menuContext && down && !s_prevButton[i] && (bit & (BIT_DPAD_UP | BIT_DPAD_DOWN | BIT_DPAD_LEFT | BIT_DPAD_RIGHT)))
+                s_pointerMode = false;
+            const PadAction target = menuContext ? (platformTextInputExclusive() ? PadAction() : menuAction(bit))
+                                                 : gameplayAction(bit);
             processEdge(down, s_prevButton[i], s_heldButton[i], s_buttonRepeat[i], target, menuContext);
         }
         s_prevButton[i] = down;
     }
+
+    if (menuContext && !platformTextInputExclusive() && !freshPad)
+    {
+        // Left or right stick (whichever is pushed further) moves the cursor.
+        float sx = applyDeadzone(pad.lx), sy = applyDeadzone(pad.ly);
+        const float rx = applyDeadzone(pad.rx), ry = applyDeadzone(pad.ry);
+        if (std::fabs(rx) + std::fabs(ry) > std::fabs(sx) + std::fabs(sy))
+        {
+            sx = rx;
+            sy = ry;
+        }
+        if (sx != 0.0f || sy != 0.0f)
+        {
+            const int w = static_cast<int>(lwjgl::Display::getWidth());
+            const int h = static_cast<int>(lwjgl::Display::getHeight());
+            const int dx = static_cast<int>(sx * std::fabs(sx) * kCursorSpeed);
+            const int dy = static_cast<int>(sy * std::fabs(sy) * kCursorSpeed);
+            int nx = s_cursorX + dx, ny = s_cursorY + dy;
+            if (nx < 0) nx = 0;
+            if (ny < 0) ny = 0;
+            if (nx > w - 1) nx = w - 1;
+            if (ny > h - 1) ny = h - 1;
+            if (nx != s_cursorX || ny != s_cursorY)
+            {
+                lwjgl::Mouse::detail::pushMotion(nx, ny, nx - s_cursorX, ny - s_cursorY);
+                s_cursorX = nx;
+                s_cursorY = ny;
+            }
+            s_pointerMode = true;
+        }
+    }
+    if (!menuContext)
+        s_pointerMode = false;
 
     const int triggers[kTrackedTriggers] = { pad.leftTrigger, pad.rightTrigger };
     for (int i = 0; i < kTrackedTriggers; ++i)
@@ -376,12 +422,14 @@ void platformPollGamepad(bool menuContext)
 }
 
 int platformMenuPad() { return 0; }
-bool platformMenuPointerActive() { return false; }
-bool platformMenuMouseActive() { return false; }
+bool platformMenuPointerActive() { return s_pointerMode && !platformTextInputExclusive(); }
+bool platformMenuMouseActive() { return s_pointerMode && !platformTextInputExclusive(); }
 bool platformMenuCursorVisible() { return true; }
 
 void platformSetMenuCursor(int x, int y)
 {
+    s_cursorX = x;
+    s_cursorY = y;
     lwjgl::Mouse::setCursorPosition(x, lwjgl::Display::getHeight() - y - 1);
 }
 
