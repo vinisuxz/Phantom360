@@ -185,7 +185,7 @@ GuiScreen::~GuiScreen()
 	controlList.clear();
 	delete guiParticles;
 	guiParticles = nullptr;
-#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS
+#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_X360
 	// The on-screen keyboard must not outlive the screen whose field it
 	// holds. The normal path is the field unfocusing on close, but screens
 	// routinely die with the field still focused (Add Server's Done, world
@@ -407,7 +407,7 @@ void GuiScreen::handleInput()
 		return;
 	}
 #endif
-#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS
+#if PLATFORM_PS2 || PLATFORM_WII || PLATFORM_3DS || PLATFORM_X360
 	// Console GUI helpers consume the platform snapshot here, after the native
 	// backend has published this frame's controller state and before queued
 	// mouse/keyboard events are dispatched to the screen. Keeping this routing

@@ -23,7 +23,7 @@
 #  define PLATFORM_DIRECT_CAMERA_INVERT_Y     0
 #  define PLATFORM_DIRECT_CAMERA_REFERENCE_FPS 60.0f
 #  define PLATFORM_DIRECT_CAMERA_MAX_DT       0.10f
-#elif PLATFORM_PC
+#elif PLATFORM_PC || PLATFORM_X360
 // Desktop twin-stick (etapa 3): same shape as the consoles' defaults, with
 // the direct pad camera switched on so the right stick looks around. The
 // cooked snapshot already carries the 0.20 deadzone+rescale, so these are

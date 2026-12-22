@@ -1,11 +1,13 @@
 #pragma once
 
-#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(PSP_PLATFORM) || PLATFORM_PSP
+#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(X360_PLATFORM) || defined(CTR_PLATFORM) || defined(PSP_PLATFORM) || PLATFORM_PSP
 
 #if defined(PS2_PLATFORM) || defined(PSP_PLATFORM) || PLATFORM_PSP
 #include "platform/time.h"
 #elif defined(WII_PLATFORM)
 #include <ogc/lwp_watchdog.h>
+#elif defined(X360_PLATFORM)
+#include <chrono>
 #else
 #include <3ds.h>
 #endif
@@ -23,6 +25,8 @@ inline int consoleInputNowMs()
 	return (int)(getTimeS() * 1000.0f);
 #elif defined(WII_PLATFORM)
 	return (int)ticks_to_millisecs(gettime());
+#elif defined(X360_PLATFORM)
+	return (int)(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count() & 0x3FFFFFFF);
 #else
 	// The 268 MHz system tick, not osGetTime(): this clock only needs
 	// millisecond resolution for auto-repeat, and the tick counter stays at

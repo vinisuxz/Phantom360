@@ -13,6 +13,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <vector>
+#include <chrono>
 
 // The header xsdk_add_shaders writes for the target (<target>_shaders.h): uber_vert, uber_frag and the
 // UBER_* register enums. The build names it through OC_X360_SHADER_HEADER.
@@ -54,6 +55,17 @@ bool s_frameOpen = false;
 std::uint32_t s_frameAddress = 0;
 std::uint32_t s_drawsThisFrame = 0;
 std::uint32_t s_lastDraws = 0;
+
+// Profiling: where a frame's wall time goes (logged as "x360 perf" every 120 frames).
+using PerfClock = std::chrono::steady_clock;
+double perfMs(PerfClock::time_point a, PerfClock::time_point b)
+{
+	return std::chrono::duration<double, std::milli>(b - a).count();
+}
+double s_perfFenceMs = 0, s_perfBeginMs = 0, s_perfSubmitMs = 0, s_perfPresentMs = 0, s_perfStageBytes = 0;
+std::uint64_t s_perfDraws = 0, s_perfVerts = 0;
+int s_perfFrames = 0, s_perfLogs = 0;
+PerfClock::time_point s_perfWindowStart = PerfClock::now();
 std::uint32_t s_frameNumber = 0;
 
 // ---- GL-visible state kept here ----
@@ -244,10 +256,14 @@ bool beginFrame()
 	// The ring half we are about to write was used two frames ago.
 	if (s_ringFenceValid[s_ringIndex])
 	{
+		const PerfClock::time_point t0 = PerfClock::now();
 		waitFence(s_ringFence[s_ringIndex]);
+		s_perfFenceMs += perfMs(t0, PerfClock::now());
 		s_ringFenceValid[s_ringIndex] = false;
 	}
+	const PerfClock::time_point tb = PerfClock::now();
 	const NTSTATUS status = xsdk_present_begin(&s_frameAddress, kBeginTimeoutMs);
+	s_perfBeginMs += perfMs(tb, PerfClock::now());
 	if (!NT_SUCCESS(status))
 	{
 		xsdk_log_write("x360 render: xsdk_present_begin failed: 0x%08X", (unsigned)status);
@@ -417,7 +433,18 @@ void bindTextures(const GpuState& state, float* uvScale)
 		xsdk_gpu_set_texture(UBER_FRAG_SAMPLER_0_2, tex, sampler);
 }
 
+bool submitImpl(const RenderInterleavedMesh& mesh, const GpuState& state, bool identity, bool noColor);
 bool submit(const RenderInterleavedMesh& mesh, const GpuState& state, bool identity, bool noColor)
+{
+	const PerfClock::time_point t0 = PerfClock::now();
+	const bool r = submitImpl(mesh, state, identity, noColor);
+	s_perfSubmitMs += perfMs(t0, PerfClock::now());
+	++s_perfDraws;
+	s_perfVerts += static_cast<std::uint64_t>(mesh.count > 0 ? mesh.count : 0);
+	return r;
+}
+
+bool submitImpl(const RenderInterleavedMesh& mesh, const GpuState& state, bool identity, bool noColor)
 {
 	if (mesh.data == nullptr || mesh.count <= 0 || mesh.positionShort || mesh.stride != static_cast<int>(kStrideBytes))
 		return false;
@@ -556,10 +583,27 @@ bool present()
 		return false;
 	if (!beginFrame())
 		return false;
+	const PerfClock::time_point tp = PerfClock::now();
 	xsdk_gpu_resolve(s_frameAddress, kWidth, kHeight, s_pendingClearArgb);
 	s_ringFence[s_ringIndex] = xsdk_gpu_fence();
 	s_ringFenceValid[s_ringIndex] = true;
 	xsdk_present_end();
+	s_perfPresentMs += perfMs(tp, PerfClock::now());
+	++s_perfFrames;
+	if (s_perfFrames >= 120 && s_frameNumber > 300 && s_perfLogs < 25)
+	{
+		const PerfClock::time_point now = PerfClock::now();
+		const double total = perfMs(s_perfWindowStart, now);
+		const double n = static_cast<double>(s_perfFrames);
+		xsdk_log_write("x360 perf: %.1f fps | per frame ms: total %.1f submit %.1f fenceWait %.1f presentBegin %.1f presentEnd %.1f | draws %.0f verts %.0f",
+		               n * 1000.0 / total, total / n, s_perfSubmitMs / n, s_perfFenceMs / n, s_perfBeginMs / n,
+		               s_perfPresentMs / n, static_cast<double>(s_perfDraws) / n, static_cast<double>(s_perfVerts) / n);
+		++s_perfLogs;
+		s_perfFrames = 0;
+		s_perfFenceMs = s_perfBeginMs = s_perfSubmitMs = s_perfPresentMs = 0;
+		s_perfDraws = s_perfVerts = 0;
+		s_perfWindowStart = now;
+	}
 	texture::noteGpuBusy();
 	s_ringIndex = (s_ringIndex + 1) % kBuffers;
 	s_lastDraws = s_drawsThisFrame;
