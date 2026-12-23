@@ -1,4 +1,7 @@
 #include "net/minecraft/src/WorldSettings.h"
+#ifdef X360_PLATFORM
+#include "x360/render/X360Perf.h"
+#endif
 #include "net/minecraft/src/WorldType.h"
 #include "net/minecraft/src/WorldInfo.h"
 #include "net/minecraft/src/PlayerControllerCreative.h"
@@ -1041,6 +1044,9 @@ void Minecraft::run()
                     timer->updateTimer();
                 }
 
+#ifdef X360_PLATFORM
+                const x360perf::Clock::time_point x360TickStart = x360perf::Clock::now();
+#endif
                 long_t l1 = System::nanoTime();
                 const int_t clientTicksThisFrame = timer->elapsedTicks;
                 for (int_t j = 0; j < timer->elapsedTicks; j++)
@@ -1065,6 +1071,10 @@ void Minecraft::run()
                     }
                 }
                 long_t l2 = System::nanoTime() - l1;
+#ifdef X360_PLATFORM
+                x360perf::g_tickMs += x360perf::ms(x360TickStart, x360perf::Clock::now());
+                x360perf::g_ticks += clientTicksThisFrame;
+#endif
 #ifdef PS2_PERF_HARNESS
                 Ps2PerfHarness::tick(this, l2);
 #endif
@@ -1074,15 +1084,26 @@ void Minecraft::run()
                 sndManager->setListenerPosition(thePlayer, timer->renderPartialTicks);
                 renderEnable(RenderCapability::Texture2D);
 
+#ifdef X360_PLATFORM
+                const x360perf::Clock::time_point x360LightStart = x360perf::Clock::now();
+#endif
                 const long_t clientLightingStartNs = System::nanoTime();
                 if (theWorld != nullptr)
                     theWorld->updatingLighting();
                 ClientProfiler::lighting(System::nanoTime() - clientLightingStartNs);
+#ifdef X360_PLATFORM
+                x360perf::g_lightMs += x360perf::ms(x360LightStart, x360perf::Clock::now());
+                const x360perf::Clock::time_point x360SwapStart = x360perf::Clock::now();
+#endif
 
                 const long_t swapStartNs = System::nanoTime();
                 if (!lwjgl::Keyboard::isKeyDown(0x41))
                     lwjgl::Display::update();
                 ClientProfiler::displayUpdate(System::nanoTime() - swapStartNs);
+#ifdef X360_PLATFORM
+                x360perf::g_updateMs += x360perf::ms(x360SwapStart, x360perf::Clock::now());
+                x360perf::frameDone();
+#endif
                 const long_t swapEndNs = System::nanoTime();
                 cpuGpuSwapNs += swapEndNs - swapStartNs;
                 cpuGpuFrameNs += swapEndNs - l1;
@@ -1143,7 +1164,13 @@ void Minecraft::run()
                         validateProcessHeap("before world render");
 
                     const long_t clientRenderStartNs = System::nanoTime();
+#ifdef X360_PLATFORM
+                    const x360perf::Clock::time_point x360RenderStart = x360perf::Clock::now();
+#endif
                     entityRenderer->updateCameraAndRender(timer->renderPartialTicks);
+#ifdef X360_PLATFORM
+                    x360perf::g_renderMs += x360perf::ms(x360RenderStart, x360perf::Clock::now());
+#endif
                     clientRenderNs = System::nanoTime() - clientRenderStartNs;
 #ifdef PS2_PERF_HARNESS
                     Ps2PerfHarness::render(this, clientRenderNs);

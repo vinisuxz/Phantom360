@@ -1,4 +1,7 @@
 #include "EntityRenderer.h"
+#ifdef X360_PLATFORM
+#include "x360/render/X360Perf.h"
+#endif
 #if defined(CTR_PLATFORM)
 #include "legacy/LegacyPanorama.h"
 #include "legacy/LegacySceneState.h"
@@ -2003,6 +2006,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #endif
 #else
             int64_t timeLeft;
+#ifdef X360_PLATFORM
+            const x360perf::Clock::time_point x360BuildStart = x360perf::Clock::now();
+#endif
             do
             {
                 if (mc->renderGlobal->updateRenderers(entityliving, false) || renderTimeLimitNano == 0)
@@ -2014,6 +2020,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
                     std::chrono::steady_clock::now().time_since_epoch()).count();
             }
             while (timeLeft >= 0 && timeLeft <= 1000000000LL);  // 0x3b9aca00
+#ifdef X360_PLATFORM
+            x360perf::g_buildMs += x360perf::ms(x360BuildStart, x360perf::Clock::now());
+#endif
 #endif
         }
         
