@@ -20,6 +20,8 @@
 #include <streambuf>
 
 #include <netdb.h>
+#include <arpa/inet.h>
+#include <cerrno>
 #include <poll.h>
 #include <sys/socket.h>
 #include <netinet/in.h>
@@ -93,9 +95,14 @@ public:
 			return false;
 		const int one = 1;
 		(void)::setsockopt(s, IPPROTO_TCP, TCP_NODELAY, &one, sizeof(one));
+		const auto connectStart = std::chrono::steady_clock::now();
+		const unsigned ip = ntohl(target.sin_addr.s_addr);
 		if (::connect(s, reinterpret_cast<sockaddr *>(&target), sizeof(target)) < 0)
 		{
-			MC_LOG_WARN("network", "X360 connect to %s failed (errno %d)\n", remoteAddress.c_str(), errno);
+			const int err = errno;
+			MC_LOG_WARN("network", "X360 connect to %s (%u.%u.%u.%u) failed (errno %d) after %d ms\n", remoteAddress.c_str(),
+			            (ip >> 24) & 255, (ip >> 16) & 255, (ip >> 8) & 255, ip & 255, err,
+			            static_cast<int>(std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - connectStart).count()));
 			::close(s);
 			return false;
 		}

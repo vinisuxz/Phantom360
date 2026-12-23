@@ -8,6 +8,7 @@
 #include <thread>
 
 #include <netdb.h>
+#include <cerrno>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -38,6 +39,33 @@ static void warmUpNetwork()
 	               std::chrono::duration<double, std::milli>(Clock::now() - t1).count());
 	if (result != nullptr)
 		freeaddrinfo(result);
+
+	// Connectivity probes: numeric IP (no DNS), DNS names, and a few Minecraft servers.
+	static const char* const kTests[][2] = {
+		{"1.1.1.1", "80"}, {"8.8.8.8", "53"}, {"example.com", "80"},
+		{"mc.hypixel.net", "25565"}, {"kaizenmc.gg", "25565"},
+	};
+	for (unsigned i = 0; i < sizeof(kTests) / sizeof(kTests[0]); ++i)
+	{
+		const Clock::time_point a = Clock::now();
+		struct addrinfo* r = nullptr;
+		const int grc = getaddrinfo(kTests[i][0], kTests[i][1], &hints, &r);
+		const double dnsMs = std::chrono::duration<double, std::milli>(Clock::now() - a).count();
+		if (grc != 0 || r == nullptr)
+		{
+			xsdk_log_write("x360 net: %s dns FAIL rc=%d in %.0f ms", kTests[i][0], grc, dnsMs);
+			continue;
+		}
+		const int s = socket(AF_INET, SOCK_STREAM, 0);
+		const Clock::time_point b = Clock::now();
+		const int crc = (s >= 0) ? connect(s, r->ai_addr, r->ai_addrlen) : -2;
+		const int err = errno;
+		xsdk_log_write("x360 net: %s:%s dns %.0f ms, connect rc=%d errno=%d in %.0f ms", kTests[i][0], kTests[i][1],
+		               dnsMs, crc, crc == 0 ? 0 : err, std::chrono::duration<double, std::milli>(Clock::now() - b).count());
+		if (s >= 0)
+			close(s);
+		freeaddrinfo(r);
+	}
 }
 
 int main(void)
