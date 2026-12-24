@@ -8,6 +8,9 @@
 #include <thread>
 
 #include <netdb.h>
+#include <poll.h>
+#include <cstdio>
+#include <cstring>
 #include <cerrno>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -19,6 +22,8 @@
 // XAM brings the network up lazily at the first socket, which can take seconds (link + DHCP).
 // Doing that on the first "Join server" press froze the screen, so wake it up in the
 // background while the menus load, and time a lookup so debug logs show what the network does.
+static void rawStatusPing(const char* host, const char* sniHost);
+
 static void warmUpNetwork()
 {
 	typedef std::chrono::steady_clock Clock;
@@ -66,6 +71,67 @@ static void warmUpNetwork()
 			close(s);
 		freeaddrinfo(r);
 	}
+
+	rawStatusPing("mc.hypixel.net", "mc.hypixel.net");
+	rawStatusPing("srv.kaizenmc.gg", "kaizenmc.gg");
+	rawStatusPing("root.br.mushmc.com.br", "mushmc.com.br");
+}
+
+
+// Raw Minecraft status ping (1.8 protocol 47) to see exactly what the socket layer returns.
+static void rawStatusPing(const char* host, const char* sniHost)
+{
+	typedef std::chrono::steady_clock Clock;
+	struct addrinfo hints = {};
+	hints.ai_family = AF_INET;
+	hints.ai_socktype = SOCK_STREAM;
+	struct addrinfo* r = nullptr;
+	if (getaddrinfo(host, "25565", &hints, &r) != 0 || r == nullptr)
+	{
+		xsdk_log_write("x360 ping %s: dns fail", host);
+		return;
+	}
+	const int s = socket(AF_INET, SOCK_STREAM, 0);
+	if (s < 0 || connect(s, r->ai_addr, r->ai_addrlen) != 0)
+	{
+		xsdk_log_write("x360 ping %s: connect fail errno=%d", host, errno);
+		freeaddrinfo(r);
+		return;
+	}
+	freeaddrinfo(r);
+	unsigned char pkt[96];
+	int n = 0;
+	const int hl = static_cast<int>(strlen(sniHost));
+	pkt[n++] = static_cast<unsigned char>(1 + 1 + 1 + hl + 2 + 1);
+	pkt[n++] = 0x00;
+	pkt[n++] = 47;
+	pkt[n++] = static_cast<unsigned char>(hl);
+	memcpy(pkt + n, sniHost, hl);
+	n += hl;
+	pkt[n++] = 0x63;
+	pkt[n++] = 0xDD;
+	pkt[n++] = 0x01;
+	pkt[n++] = 0x01;
+	pkt[n++] = 0x00;
+	const int sent = static_cast<int>(send(s, pkt, n, 0));
+	xsdk_log_write("x360 ping %s: sent %d/%d errno=%d", host, sent, n, sent < 0 ? errno : 0);
+	struct pollfd p = {};
+	p.fd = s;
+	p.events = POLLIN;
+	const Clock::time_point t = Clock::now();
+	const int pr = poll(&p, 1, 4000);
+	xsdk_log_write("x360 ping %s: poll=%d revents=0x%x after %.0f ms", host, pr, p.revents,
+	               std::chrono::duration<double, std::milli>(Clock::now() - t).count());
+	if (pr > 0)
+	{
+		unsigned char buf[64];
+		const int got = static_cast<int>(recv(s, buf, sizeof(buf), 0));
+		char hex[200] = "";
+		for (int i = 0; i < got && i < 24; ++i)
+			snprintf(hex + strlen(hex), sizeof(hex) - strlen(hex), "%02x ", buf[i]);
+		xsdk_log_write("x360 ping %s: recv=%d errno=%d first: %s", host, got, got < 0 ? errno : 0, hex);
+	}
+	close(s);
 }
 
 int main(void)
