@@ -1,0 +1,36 @@
+#pragma once
+// Frame profile for the Xbox 360 port: where the game's own time goes (as opposed to the
+// renderer's, which X360Render.cpp logs). Cheap: a few clock reads per frame.
+#ifdef X360_PLATFORM
+#include <chrono>
+#include "xsdk/log.h"
+
+namespace x360perf
+{
+using Clock = std::chrono::steady_clock;
+inline double ms(Clock::time_point a, Clock::time_point b)
+{
+	return std::chrono::duration<double, std::milli>(b - a).count();
+}
+inline double g_tickMs = 0, g_renderMs = 0, g_buildMs = 0, g_updateMs = 0, g_lightMs = 0;
+inline int g_ticks = 0, g_frames = 0, g_logs = 0;
+inline Clock::time_point g_windowStart = Clock::now();
+
+inline void frameDone()
+{
+	++g_frames;
+	if (g_frames < 120 || g_logs >= 30)
+		return;
+	const Clock::time_point now = Clock::now();
+	const double total = ms(g_windowStart, now);
+	const double n = g_frames;
+	xsdk_log_write("x360 game: %.1f fps | per frame ms: total %.1f ticks %.1f (%.2f ticks/frame) render %.1f (chunk build %.1f) displayUpdate %.1f lighting %.1f",
+	               n * 1000.0 / total, total / n, g_tickMs / n, g_ticks / n, g_renderMs / n, g_buildMs / n, g_updateMs / n, g_lightMs / n);
+	++g_logs;
+	g_frames = 0;
+	g_ticks = 0;
+	g_tickMs = g_renderMs = g_buildMs = g_updateMs = g_lightMs = 0;
+	g_windowStart = now;
+}
+} // namespace x360perf
+#endif

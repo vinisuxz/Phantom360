@@ -1,0 +1,162 @@
+name: x360-bringup
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - "cmake/**"
+      - "src/**"
+      - "CMakeLists.txt"
+      - "CMakePresets.json"
+      - ".github/workflows/x360.yml"
+
+env:
+  XSDK_DIR: ${{ github.workspace }}/../xsdk
+  XSDK_TOOLCHAIN: ${{ github.workspace }}/../xsdk-gcc
+
+jobs:
+  bringup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential bison flex texinfo libgmp-dev libmpfr-dev libmpc-dev \
+            curl xz-utils patch python3 cmake ninja-build git
+
+      - name: Clone xsdk
+        run: git clone --depth 1 https://github.com/xenosworks/xsdk.git "$XSDK_DIR"
+
+      - name: Toolchain cache
+        id: tc
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.XSDK_TOOLCHAIN }}
+          key: xsdk-gcc-v1-${{ runner.os }}
+
+      - name: Build toolchain
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          cd "$XSDK_DIR"
+          chmod +x tools/toolchain/*.sh tools/*.py || true
+          PREFIX="$XSDK_TOOLCHAIN" WORK="$HOME/xsdk-gcc-work" JOBS=$(nproc) bash tools/toolchain/build.sh
+
+      - name: Build xsdk
+        run: |
+          cd "$XSDK_DIR"
+          chmod +x tools/toolchain/*.sh tools/*.py || true
+          make -j$(nproc) TOOLCHAIN="$XSDK_TOOLCHAIN/bin/powerpc-xsdk-elf-"
+
+      # xsdk's shader pipeline (GLSL -> SPIR-V -> Xenos) needs glslang-xenon, version 16.3.0.
+      - name: glslang cache
+        id: gl
+        uses: actions/cache@v4
+        with:
+          path: ~/glslang-bin
+          key: glslang-xenon-v1-${{ runner.os }}
+
+      - name: Build glslang-xenon
+        if: steps.gl.outputs.cache-hit != 'true'
+        run: |
+          git clone --depth 1 --branch xenon https://github.com/xenosworks/glslang-xenon.git ~/glslang-xenon
+          cd ~/glslang-xenon && python3 update_glslang_sources.py
+          cmake -S ~/glslang-xenon -B ~/glslang-xenon/build -G Ninja -DCMAKE_BUILD_TYPE=Release -DENABLE_OPT=ON \
+            -DSPIRV_SKIP_EXECUTABLES=ON -DGLSLANG_TESTS=OFF
+          cmake --build ~/glslang-xenon/build
+          mkdir -p ~/glslang-bin
+          cp ~/glslang-xenon/build/StandAlone/glslang ~/glslang-bin/
+
+      - name: Install glslang beside the toolchain
+        run: |
+          cp ~/glslang-bin/glslang "$XSDK_TOOLCHAIN/bin/"
+          "$XSDK_TOOLCHAIN/bin/glslang" --version | head -3
+
+      # The OptiCraft submodules are empty in this repository; the compile check needs these two.
+      - name: Fetch zlib, stb and mbedtls
+        run: |
+          rm -rf external/zlib external/stb external/mbedtls
+          # v1.3.1: newer zlib's minizip ints.h stops in C++ ("no 64-bit integer"); 1.3.1 has none.
+          git clone --depth 1 --branch v1.3.1 https://github.com/madler/zlib.git external/zlib
+          git clone --depth 1 https://github.com/nothings/stb.git external/stb
+          git clone --depth 1 --branch v3.6.2 --recurse-submodules --shallow-submodules https://github.com/Mbed-TLS/mbedtls.git external/mbedtls
+
+      - name: Configure bring-up
+        run: cmake --preset x360-bringup -DX360_COMPILE_CHECK=ON -DX360_LINK_PROBE=ON
+
+      - name: Build bring-up
+        run: cmake --build --preset x360-bringup
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oc_bringup-xex
+          path: build/x360-bringup/oc_bringup.xex
+          if-no-files-found: error
+
+      # Same title with C++ exceptions probed. Informational: if exceptions do not
+      # link on this toolchain, the log of this step says so and the job still passes.
+      - name: Build bring-up with exceptions (informational)
+        id: exc
+        continue-on-error: true
+        run: |
+          cmake --preset x360-bringup-exc
+          cmake --build --preset x360-bringup-exc 2>&1 | tee exceptions_build.log
+          test ${PIPESTATUS[0]} -eq 0
+
+      - uses: actions/upload-artifact@v4
+        if: steps.exc.outcome == 'success'
+        with:
+          name: oc_bringup_exc-xex
+          path: build/x360-exc/oc_bringup_exc.xex
+
+      # Syntax-only pass over the shared game code. Never fails the job: its output is the port's work list.
+      - name: Compile check of the shared game code (informational)
+        continue-on-error: true
+        run: |
+          cmake --build build/x360-bringup --target oc_compile_check -- -k 0 > compile_check.log 2>&1 || true
+          grep -c " error: " compile_check.log > error_count.txt || true
+          echo "errors: $(cat error_count.txt)"
+          { echo "== headers que nao existem (nome, quantos arquivos pedem) =="
+            grep -E "fatal error: .*No such file" compile_check.log | sed -E 's/.*fatal error: ([^:]+):.*/\1/' | sort | uniq -c | sort -rn | head -40
+            echo
+            echo "== erros mais comuns =="
+            grep " error: " compile_check.log | sed -E 's/^.*error: //' | sort | uniq -c | sort -rn | head -40
+          } > compile_check_summary.txt
+          cat compile_check_summary.txt
+
+      # Really compiles the shared game code and links it with an empty main(). It is expected NOT to link:
+      # the "undefined reference" list is what the X360 platform backends still have to provide.
+      - name: Link probe of the shared game code (informational)
+        continue-on-error: true
+        run: |
+          # LC_ALL=C keeps the linker's quotes ASCII (`name'), which the greps below rely on.
+          LC_ALL=C cmake --build build/x360-bringup --target oc_game_probe -- -k 0 > link_probe.log 2>&1 || true
+          echo "erros de compilacao: $(grep -c ' error: ' link_probe.log || true)"
+          # Every undefined reference, counted by symbol, then demangled.
+          grep -oE "undefined reference to .[^']+'" link_probe.log | sed -E "s/undefined reference to .//; s/'$//" | sort | uniq -c | sort -rn > undefined_raw.txt || true
+          c++filt < undefined_raw.txt > undefined_symbols_all.txt
+          # Third-party symbols are expected (zlib, minizip, mbedtls, stb are not compiled into the probe).
+          grep -E "mbedtls_|inflate|deflate|unz|zip|zlib|crc32|adler32|stbi" undefined_symbols_all.txt > undefined_deps.txt || true
+          grep -vE "mbedtls_|inflate|deflate|unz|zip|zlib|crc32|adler32|stbi" undefined_symbols_all.txt > undefined_platform.txt || true
+          echo "simbolos indefinidos da plataforma: $(wc -l < undefined_platform.txt)"
+          head -60 undefined_platform.txt
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: oc_game-xex
+          path: build/x360-bringup/oc_game_probe.xex
+          if-no-files-found: warn
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compile-check
+          path: |
+            compile_check.log
+            compile_check_summary.txt
+            exceptions_build.log
+            link_probe.log
+            undefined_platform.txt
+            undefined_deps.txt
+          if-no-files-found: ignore
