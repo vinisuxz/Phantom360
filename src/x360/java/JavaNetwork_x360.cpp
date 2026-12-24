@@ -226,6 +226,7 @@ public:
 	{
 		releaseSocket();
 		closing.store(false, std::memory_order_release);
+		readInterrupted.store(false, std::memory_order_release);
 		readTimeoutMs.store(0, std::memory_order_release);
 		receivedBytes.store(0, std::memory_order_release);
 		sentBytes.store(0, std::memory_order_release);
