@@ -149,7 +149,7 @@ bool parseSrvResponse(const unsigned char *m, int len, std::string &target, int 
 
 bool lookupMinecraftSrv(const std::string &host, std::string &target, int &port)
 {
-	static const char *const kServers[] = {"8.8.8.8", "1.1.1.1"};
+	static const unsigned kServers[] = {0x08080808u, 0x01010101u};
 	std::string q = "_minecraft._tcp." + host;
 	unsigned char req[300];
 	if (q.size() > 250)
@@ -178,7 +178,7 @@ bool lookupMinecraftSrv(const std::string &host, std::string &target, int &port)
 	req[n++] = 0;
 	req[n++] = 0; req[n++] = 33;           // SRV
 	req[n++] = 0; req[n++] = 1;            // IN
-	for (const char *dns : kServers)
+	for (const unsigned dns : kServers)
 	{
 		const int s = ::socket(AF_INET, SOCK_DGRAM, 0);
 		if (s < 0)
@@ -186,9 +186,10 @@ bool lookupMinecraftSrv(const std::string &host, std::string &target, int &port)
 		sockaddr_in to{};
 		to.sin_family = AF_INET;
 		to.sin_port = htons(53);
-		to.sin_addr.s_addr = inet_addr(dns);
+		to.sin_addr.s_addr = htonl(dns);
 		bool ok = false;
-		if (::sendto(s, req, static_cast<size_t>(n), 0, reinterpret_cast<sockaddr *>(&to), sizeof(to)) == n)
+		if (::connect(s, reinterpret_cast<sockaddr *>(&to), sizeof(to)) == 0 &&
+		    ::send(s, req, static_cast<size_t>(n), 0) == n)
 		{
 			pollfd p{};
 			p.fd = s;
