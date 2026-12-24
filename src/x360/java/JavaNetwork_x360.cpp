@@ -70,6 +70,152 @@ bool resolveIPv4(const std::string &host, int port, sockaddr_in &out)
 	return ok;
 }
 
+
+// ---- Minecraft SRV lookup (_minecraft._tcp.<host>) over raw UDP DNS -------------------
+// XSDK getaddrinfo cannot return SRV records, but many servers (behind Cloudflare etc.)
+// only work through them, exactly like the official client.
+int dnsReadName(const unsigned char *msg, int len, int pos, std::string &out, int &endPos)
+{
+	out.clear();
+	bool jumped = false;
+	int hops = 0;
+	endPos = -1;
+	while (pos < len && hops < 32)
+	{
+		const int c = msg[pos];
+		if (c == 0)
+		{
+			if (!jumped)
+				endPos = pos + 1;
+			return 1;
+		}
+		if ((c & 0xC0) == 0xC0)
+		{
+			if (pos + 1 >= len)
+				return 0;
+			if (!jumped)
+				endPos = pos + 2;
+			pos = ((c & 0x3F) << 8) | msg[pos + 1];
+			jumped = true;
+			++hops;
+			continue;
+		}
+		if (pos + 1 + c > len)
+			return 0;
+		if (!out.empty())
+			out += '.';
+		out.append(reinterpret_cast<const char *>(msg + pos + 1), static_cast<size_t>(c));
+		pos += 1 + c;
+	}
+	return 0;
+}
+
+bool parseSrvResponse(const unsigned char *m, int len, std::string &target, int &port)
+{
+	if (len < 12 || (m[3] & 0x0F) != 0)
+		return false;
+	const int qd = (m[4] << 8) | m[5];
+	const int an = (m[6] << 8) | m[7];
+	int pos = 12;
+	std::string name;
+	int end = 0;
+	for (int i = 0; i < qd; ++i)
+	{
+		if (!dnsReadName(m, len, pos, name, end))
+			return false;
+		pos = end + 4;
+	}
+	for (int i = 0; i < an; ++i)
+	{
+		if (!dnsReadName(m, len, pos, name, end) || end + 10 > len)
+			return false;
+		pos = end;
+		const int type = (m[pos] << 8) | m[pos + 1];
+		const int rdlen = (m[pos + 8] << 8) | m[pos + 9];
+		pos += 10;
+		if (pos + rdlen > len)
+			return false;
+		if (type == 33 && rdlen >= 7)
+		{
+			port = (m[pos + 4] << 8) | m[pos + 5];
+			if (!dnsReadName(m, len, pos + 6, target, end) || target.empty())
+				return false;
+			return port > 0;
+		}
+		pos += rdlen;
+	}
+	return false;
+}
+
+bool lookupMinecraftSrv(const std::string &host, std::string &target, int &port)
+{
+	static const char *const kServers[] = {"8.8.8.8", "1.1.1.1"};
+	std::string q = "_minecraft._tcp." + host;
+	unsigned char req[300];
+	if (q.size() > 250)
+		return false;
+	int n = 0;
+	req[n++] = 0x4D; req[n++] = 0x43;      // id
+	req[n++] = 0x01; req[n++] = 0x00;      // RD
+	req[n++] = 0; req[n++] = 1;            // QDCOUNT
+	req[n++] = 0; req[n++] = 0; req[n++] = 0; req[n++] = 0; req[n++] = 0; req[n++] = 0;
+	size_t start = 0;
+	while (start <= q.size())
+	{
+		size_t dot = q.find('.', start);
+		if (dot == std::string::npos)
+			dot = q.size();
+		const size_t l = dot - start;
+		if (l == 0 || l > 63)
+			return false;
+		req[n++] = static_cast<unsigned char>(l);
+		std::memcpy(req + n, q.data() + start, l);
+		n += static_cast<int>(l);
+		start = dot + 1;
+		if (dot == q.size())
+			break;
+	}
+	req[n++] = 0;
+	req[n++] = 0; req[n++] = 33;           // SRV
+	req[n++] = 0; req[n++] = 1;            // IN
+	for (const char *dns : kServers)
+	{
+		const int s = ::socket(AF_INET, SOCK_DGRAM, 0);
+		if (s < 0)
+			continue;
+		sockaddr_in to{};
+		to.sin_family = AF_INET;
+		to.sin_port = htons(53);
+		to.sin_addr.s_addr = inet_addr(dns);
+		bool ok = false;
+		if (::sendto(s, req, static_cast<size_t>(n), 0, reinterpret_cast<sockaddr *>(&to), sizeof(to)) == n)
+		{
+			pollfd p{};
+			p.fd = s;
+			p.events = POLLIN;
+			if (::poll(&p, 1, 2000) > 0 && (p.revents & POLLIN) != 0)
+			{
+				unsigned char resp[1024];
+				const int got = static_cast<int>(::recv(s, resp, sizeof(resp), 0));
+				if (got > 0)
+					ok = parseSrvResponse(resp, got, target, port);
+			}
+		}
+		::close(s);
+		if (ok)
+			return true;
+	}
+	return false;
+}
+
+bool looksNumeric(const std::string &h)
+{
+	for (char c : h)
+		if ((c < '0' || c > '9') && c != '.')
+			return false;
+	return true;
+}
+
 class X360Socket final : public Socket
 {
 public:
@@ -85,7 +231,20 @@ public:
 		remoteAddress = host + ":" + std::to_string(port);
 
 		sockaddr_in target{};
-		if (!resolveIPv4(host, port, target))
+		std::string connectHost = host;
+		int connectPort = port;
+		if (port == 25565 && !looksNumeric(host))
+		{
+			std::string srvHost;
+			int srvPort = 0;
+			if (lookupMinecraftSrv(host, srvHost, srvPort))
+			{
+				MC_LOG_INFO("network", "X360 SRV %s -> %s:%d\n", host.c_str(), srvHost.c_str(), srvPort);
+				connectHost = srvHost;
+				connectPort = srvPort;
+			}
+		}
+		if (!resolveIPv4(connectHost, connectPort, target))
 		{
 			MC_LOG_WARN("network", "X360 DNS failed for %s\n", host.c_str());
 			return false;
