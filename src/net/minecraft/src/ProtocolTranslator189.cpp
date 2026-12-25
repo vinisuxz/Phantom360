@@ -2829,7 +2829,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		}
 		int nativeType = -1;
 		Session189::WindowKind189 kind = Session189::WindowKind189::Other;
-		if (type == "minecraft:chest")
+		if (type == "minecraft:chest" || type == "minecraft:container")
 		{
 			nativeType = 0;
 			kind = Session189::WindowKind189::Chest;
@@ -2859,10 +2859,21 @@ void translateClientbound(Session189 &s, uint32_t id189,
 			nativeType = 5;
 			kind = Session189::WindowKind189::Brewing;
 		}
+		if (nativeType < 0 && slots >= 9 && slots <= 54 && slots % 9 == 0 &&
+		    type != "minecraft:villager" && type != "minecraft:beacon" && type != "minecraft:anvil" &&
+		    type != "EntityHorse" && type != "minecraft:horse")
+		{
+			// Plugin menus sometimes use odd window types: treat any rows-of-nine
+			// container as a plain chest so the clicks and items still work.
+			nativeType = 0;
+			kind = Session189::WindowKind189::Chest;
+		}
+		MC_LOG_INFO("tr189", "windowOpen id=%d type=%s slots=%d -> native %d\n", static_cast<int>(windowId),
+		            type.c_str(), static_cast<int>(slots), nativeType);
 		if (nativeType < 0)
 		{
 			Writer m;
-			m.str125("container.notSupported", 119);
+			m.str125("[Phantom360] Janela nao suportada: " + type, 119);
 			pushNative(out, kNChat, m);
 			return;
 		}
