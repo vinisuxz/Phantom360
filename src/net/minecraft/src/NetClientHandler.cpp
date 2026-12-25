@@ -940,6 +940,27 @@ void NetClientHandler::handleCollect(Packet22Collect* packet)
 
 void NetClientHandler::handleChat(Packet3Chat* packet)
 {
+    // Title from the 1.8 translator: "\x01T" fadeIn \x02 stay \x02 fadeOut \x02 title \x02 subtitle.
+    if (packet->message.size() > 2 && packet->message[0] == '\x01' && packet->message[1] == 'T')
+    {
+        std::vector<std::string> parts;
+        std::string cur;
+        for (size_t i = 2; i < packet->message.size(); ++i)
+        {
+            if (packet->message[i] == '\x02' && parts.size() < 4)
+            {
+                parts.push_back(cur);
+                cur.clear();
+            }
+            else
+                cur += packet->message[i];
+        }
+        parts.push_back(cur);
+        if (parts.size() == 5)
+            mc->ingameGUI->showTitle(parts[3], parts[4], atoi(parts[0].c_str()), atoi(parts[1].c_str()),
+                                     atoi(parts[2].c_str()));
+        return;
+    }
     // Mods see every server chat line first (Auto-Login answers /register
     // and /login prompts from here).
     ModManager::getInstance().onChatMessageReceived(packet->message);

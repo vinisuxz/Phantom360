@@ -10,6 +10,9 @@
 
 #include "AuthJson.h"
 #include "platform/Log.h"
+#ifdef X360_PLATFORM
+#include "x360/render/X360Perf.h"
+#endif
 #include "protocol/PreFlatteningMappings.h"
 #include "protocol/WireCodec.h"
 
@@ -1046,6 +1049,9 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
                           const uint8_t *payload, std::size_t len,
                           std::vector<std::vector<uint8_t>> &framesOut)
 {
+#ifdef X360_PLATFORM
+	x360perf::g_pktOut.store(static_cast<int>(nativeId), std::memory_order_relaxed);
+#endif
 	const int stage = stageOf(s);
 	Cursor c(payload, len);
 	if (nativeId == kNHandshake && stage == static_cast<int>(Session189::Stage::Idle))
@@ -2056,6 +2062,9 @@ void translateClientbound(Session189 &s, uint32_t id189,
                           const uint8_t *payload, std::size_t len,
                           ClientboundOut &out)
 {
+#ifdef X360_PLATFORM
+	x360perf::g_pktIn.store(static_cast<int>(id189), std::memory_order_relaxed);
+#endif
 	const int stage = stageOf(s);
 	Cursor c(payload, len);
 	if (stage == static_cast<int>(Session189::Stage::Login))
@@ -2166,6 +2175,44 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		pushNative(out, kNChat, w);
 		return;
 	}
+	case kTitle:
+	{
+		const int32_t action = static_cast<int32_t>(c.varint());
+		if (!c.ok)
+			return;
+		bool show = false;
+		if (action == 0)
+		{
+			s.titleText = chatToText(c.str189());
+			show = true;
+		}
+		else if (action == 1)
+		{
+			s.subtitleText = chatToText(c.str189());
+			show = true;
+		}
+		else if (action == 2)
+		{
+			s.titleFadeIn = c.i32();
+			s.titleStay = c.i32();
+			s.titleFadeOut = c.i32();
+		}
+		else if (action == 3 || action == 4)
+		{
+			s.titleText.clear();
+			s.subtitleText.clear();
+			show = true;
+		}
+		if (!c.ok || !show)
+			return;
+		std::string msg = "\x01T" + std::to_string(s.titleFadeIn) + "\x02" + std::to_string(s.titleStay) + "\x02" +
+		                  std::to_string(s.titleFadeOut) + "\x02" + truncateUtf8(s.titleText, 40) + "\x02" +
+		                  truncateUtf8(s.subtitleText, 50);
+		Writer w;
+		w.str125(msg, 119);
+		pushNative(out, kNChat, w);
+		return;
+	}
 	case kTimeUpdate:
 	{
 		c.i64(); // world age: no native counterpart
@@ -2248,6 +2295,15 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		const uint8_t flags = c.u8();
 		if (!c.ok)
 			return;
+		{
+			static int posLogs = 0;
+			if (posLogs < 40)
+			{
+				++posLogs;
+				MC_LOG_INFO("tr189", "posLook x=%.2f y=%.2f z=%.2f yaw=%.0f flags=0x%02x\n", x, y, z,
+				            static_cast<double>(yaw), static_cast<unsigned>(flags));
+			}
+		}
 		{
 			std::lock_guard<std::mutex> guard(s.posMutex);
 			if (flags & 0x01)

@@ -139,6 +139,18 @@ static void rawStatusPing(const char* host, const char* sniHost)
 // and the next start would truncate it).
 static void keepPreviousLog()
 {
+	if (FILE* st = std::fopen("game:last_state.txt", "rb"))
+	{
+		if (FILE* so = std::fopen("game:last_state_prev.txt", "wb"))
+		{
+			char b[512];
+			size_t n;
+			while ((n = std::fread(b, 1, sizeof(b), st)) > 0)
+				std::fwrite(b, 1, n, so);
+			std::fclose(so);
+		}
+		std::fclose(st);
+	}
 	FILE* in = std::fopen("game:debug.log", "rb");
 	if (!in)
 		return;
@@ -161,6 +173,14 @@ static void watchdog()
 	for (;;)
 	{
 		std::this_thread::sleep_for(std::chrono::seconds(1));
+		if (FILE* f = std::fopen("game:last_state.txt", "wb"))
+		{
+			std::fprintf(f, "beat=%u stage=%s sockRead=%s sockWrite=%s lastS2C=0x%02x lastC2S=0x%02x\n",
+			             x360perf::g_beat.load(), x360perf::g_stage.load(), x360perf::g_sockRead.load(),
+			             x360perf::g_sockWrite.load(), static_cast<unsigned>(x360perf::g_pktIn.load()),
+			             static_cast<unsigned>(x360perf::g_pktOut.load()));
+			std::fclose(f);
+		}
 		const unsigned beat = x360perf::g_beat.load(std::memory_order_relaxed);
 		if (beat == 0)
 			continue; // still booting: no frame has been drawn yet

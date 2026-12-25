@@ -1357,6 +1357,7 @@ void GuiIngame::renderGameOverlay(float_t partialTick, bool showDebug, int_t mou
 
 	mc->entityRenderer->setupOverlayRendering();
 	resetOverlayGLState();
+	renderTitle(sw, sh);
 
 	#if defined(CTR_PLATFORM)
 	// Dual-screen gameplay: the bottom panel carries the touch layer --
@@ -2135,8 +2136,43 @@ void GuiIngame::updateTick()
 		LegacyTipHud::tick();
 	if (recordPlayingUpFor > 0) recordPlayingUpFor--;
 	updateCounter++;
+	if (titleTicksLeft > 0)
+		--titleTicksLeft;
 	for (int_t i = 0; i < (int_t)chatMessageList.size(); i++)
 		chatMessageList[i]->updateCounter++;
+}
+
+void GuiIngame::showTitle(const std::string &title, const std::string &subtitle, int fadeIn, int stay, int fadeOut)
+{
+	titleText = title;
+	subtitleText = subtitle;
+	titleTotalTicks = fadeIn + stay + fadeOut;
+	if (titleTotalTicks < 20)
+		titleTotalTicks = 20;
+	titleTicksLeft = (title.empty() && subtitle.empty()) ? 0 : titleTotalTicks;
+}
+
+void GuiIngame::renderTitle(int_t sw, int_t sh)
+{
+	if (titleTicksLeft <= 0)
+		return;
+	FontRenderer *fr = mc->fontRenderer;
+	if (!titleText.empty())
+	{
+		renderPushMatrix();
+		renderTranslate(static_cast<float_t>(sw) * 0.5f, static_cast<float_t>(sh) * 0.5f - 30.0f, 0.0f);
+		renderScale(4.0f, 4.0f, 1.0f);
+		fr->drawStringWithShadow(titleText, -fr->getStringWidth(titleText) / 2, -10, 0xffffff);
+		renderPopMatrix();
+	}
+	if (!subtitleText.empty())
+	{
+		renderPushMatrix();
+		renderTranslate(static_cast<float_t>(sw) * 0.5f, static_cast<float_t>(sh) * 0.5f + 5.0f, 0.0f);
+		renderScale(2.0f, 2.0f, 1.0f);
+		fr->drawStringWithShadow(subtitleText, -fr->getStringWidth(subtitleText) / 2, -5, 0xffffff);
+		renderPopMatrix();
+	}
 }
 
 void GuiIngame::clearChatMessages()

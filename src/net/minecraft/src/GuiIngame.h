@@ -66,6 +66,13 @@ private:
 
 public:
 	void updateTick();
+	// 1.8 titles (bed destroyed, victory...), fed by the protocol translator.
+	void showTitle(const std::string &title, const std::string &subtitle, int fadeIn, int stay, int fadeOut);
+private:
+	std::string titleText, subtitleText;
+	int titleTicksLeft = 0, titleTotalTicks = 0;
+	void renderTitle(int_t sw, int_t sh);
+public:
 	void clearChatMessages();
 	void addChatMessage(const std::string &msg);
 	void setRecordPlayingMessage(const std::string &record);

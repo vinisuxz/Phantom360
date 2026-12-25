@@ -92,6 +92,7 @@ enum ServerPlay : uint32_t
 	kPluginMessage = 0x3F,
 	kDisconnect = 0x40,
 	kServerDifficulty = 0x41,
+	kTitle = 0x45,
 	kPlaySetCompression = 0x46,
 	kResourcePackSend = 0x48,
 };
@@ -404,6 +405,9 @@ struct Session189
 	std::map<int32_t, PendingObject> pendingObjects;
 	std::map<std::string, std::string> playerNames;
 	std::map<uint8_t, WindowKind189> openWindows;
+	// 1.8 title state (kept between the set-title / set-subtitle / set-times packets).
+	std::string titleText, subtitleText;
+	int titleFadeIn = 10, titleStay = 70, titleFadeOut = 20;
 	std::mutex posMutex;
 	double posX = 0.0;
 	double posY = 0.0;
