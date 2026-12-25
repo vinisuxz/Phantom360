@@ -134,10 +134,30 @@ static void rawStatusPing(const char* host, const char* sniHost)
 	close(s);
 }
 
+// Keeps the previous session's debug.log (the console may restart the game after a crash,
+// and the next start would truncate it).
+static void keepPreviousLog()
+{
+	FILE* in = std::fopen("game:debug.log", "rb");
+	if (!in)
+		return;
+	FILE* out = std::fopen("game:debug_prev.log", "wb");
+	if (out)
+	{
+		char buf[4096];
+		size_t n;
+		while ((n = std::fread(buf, 1, sizeof(buf), in)) > 0)
+			std::fwrite(buf, 1, n, out);
+		std::fclose(out);
+	}
+	std::fclose(in);
+}
+
 int main(void)
 {
 	xsdk_log_write("oc_game: OptiCraft Heritage Xbox 360 start");
 	// Messages before this are buffered and replayed; debug.log lands next to the .xex.
+	keepPreviousLog();
 	McLog::openSessionFile("game:");
 	MC_LOG_INFO("game", "[X360] main() start\n");
 
