@@ -29,6 +29,7 @@
 #include <unistd.h>
 
 #include "platform/Log.h"
+#include "x360/render/X360Perf.h"
 
 namespace JavaNetwork
 {
@@ -286,6 +287,7 @@ public:
 			pollfd p{};
 			p.fd = s;
 			p.events = POLLIN;
+			x360perf::g_sockRead.store("read:poll", std::memory_order_relaxed);
 			const int ready = ::poll(&p, 1, kPollSliceMs);
 			if (ready < 0)
 			{
@@ -301,6 +303,7 @@ public:
 			}
 			if ((p.revents & POLLIN) != 0)
 			{
+				x360perf::g_sockRead.store("read:recv", std::memory_order_relaxed);
 				const int count = static_cast<int>(::recv(s, buffer, static_cast<size_t>(length), 0));
 				if (count > 0)
 				{
@@ -337,6 +340,7 @@ public:
 			pollfd p{};
 			p.fd = s;
 			p.events = POLLOUT;
+			x360perf::g_sockWrite.store("write:poll", std::memory_order_relaxed);
 			const int ready = ::poll(&p, 1, kPollSliceMs);
 			if (ready < 0)
 			{
@@ -349,6 +353,7 @@ public:
 			if ((p.revents & (POLLERR | POLLHUP | POLLNVAL)) != 0)
 				return false;
 			const int chunk = std::min(kWriteChunkBytes, length - offset);
+			x360perf::g_sockWrite.store("write:send", std::memory_order_relaxed);
 			const int count = static_cast<int>(::send(s, buffer + offset, static_cast<size_t>(chunk), 0));
 			if (count > 0)
 			{

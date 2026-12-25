@@ -16,6 +16,7 @@
 #include <unistd.h>
 
 #include "platform/Log.h"
+#include "x360/render/X360Perf.h"
 #include "client/Minecraft.h"
 #include "java/String.h"
 
@@ -153,6 +154,30 @@ static void keepPreviousLog()
 	std::fclose(in);
 }
 
+static void watchdog()
+{
+	unsigned last = 0xFFFFFFFFu;
+	int stalled = 0, logs = 0;
+	for (;;)
+	{
+		std::this_thread::sleep_for(std::chrono::seconds(1));
+		const unsigned beat = x360perf::g_beat.load(std::memory_order_relaxed);
+		if (beat != last)
+		{
+			last = beat;
+			stalled = 0;
+			continue;
+		}
+		++stalled;
+		if (stalled >= 3 && logs < 40)
+		{
+			++logs;
+			xsdk_log_write("x360 WATCHDOG: no frame for %d s | main stage=%s | sockRead=%s sockWrite=%s", stalled,
+			               x360perf::g_stage.load(), x360perf::g_sockRead.load(), x360perf::g_sockWrite.load());
+		}
+	}
+}
+
 int main(void)
 {
 	xsdk_log_write("oc_game: OptiCraft Heritage Xbox 360 start");
@@ -162,6 +187,7 @@ int main(void)
 	MC_LOG_INFO("game", "[X360] main() start\n");
 
 	std::thread(warmUpNetwork).detach();
+	std::thread(watchdog).detach();
 
 	// Offline nick; the first-run prompt and the options screen change it later.
 	jstring username = "Player";

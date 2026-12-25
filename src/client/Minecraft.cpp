@@ -1046,6 +1046,7 @@ void Minecraft::run()
 
 #ifdef X360_PLATFORM
                 const x360perf::Clock::time_point x360TickStart = x360perf::Clock::now();
+                x360perf::mark("runTick");
 #endif
                 long_t l1 = System::nanoTime();
                 const int_t clientTicksThisFrame = timer->elapsedTicks;
@@ -1086,6 +1087,7 @@ void Minecraft::run()
 
 #ifdef X360_PLATFORM
                 const x360perf::Clock::time_point x360LightStart = x360perf::Clock::now();
+                x360perf::mark("lighting");
 #endif
                 const long_t clientLightingStartNs = System::nanoTime();
                 if (theWorld != nullptr)
@@ -1094,6 +1096,7 @@ void Minecraft::run()
 #ifdef X360_PLATFORM
                 x360perf::g_lightMs += x360perf::ms(x360LightStart, x360perf::Clock::now());
                 const x360perf::Clock::time_point x360SwapStart = x360perf::Clock::now();
+                x360perf::mark("displayUpdate");
 #endif
 
                 const long_t swapStartNs = System::nanoTime();
@@ -1166,6 +1169,7 @@ void Minecraft::run()
                     const long_t clientRenderStartNs = System::nanoTime();
 #ifdef X360_PLATFORM
                     const x360perf::Clock::time_point x360RenderStart = x360perf::Clock::now();
+                    x360perf::mark("render");
 #endif
                     entityRenderer->updateCameraAndRender(timer->renderPartialTicks);
 #ifdef X360_PLATFORM

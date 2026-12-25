@@ -2,6 +2,7 @@
 // Frame profile for the Xbox 360 port: where the game's own time goes (as opposed to the
 // renderer's, which X360Render.cpp logs). Cheap: a few clock reads per frame.
 #ifdef X360_PLATFORM
+#include <atomic>
 #include <chrono>
 #include "xsdk/log.h"
 
@@ -16,8 +17,16 @@ inline double g_tickMs = 0, g_renderMs = 0, g_buildMs = 0, g_updateMs = 0, g_lig
 inline int g_ticks = 0, g_frames = 0, g_logs = 0;
 inline Clock::time_point g_windowStart = Clock::now();
 
+// Stall watchdog: coarse "where is each thread" markers, read by a watchdog thread in main_x360.cpp.
+inline std::atomic<const char*> g_stage{"boot"};
+inline std::atomic<const char*> g_sockRead{"-"};
+inline std::atomic<const char*> g_sockWrite{"-"};
+inline std::atomic<unsigned> g_beat{0};
+inline void mark(const char* s) { g_stage.store(s, std::memory_order_relaxed); }
+
 inline void frameDone()
 {
+	g_beat.fetch_add(1, std::memory_order_relaxed);
 	++g_frames;
 	if (g_frames < 120 || g_logs >= 30)
 		return;
