@@ -57,7 +57,7 @@ void GuiChat::initGui()
     lwjgl::Keyboard::enableRepeatEvents(true);
     sentHistoryCursor = (int_t)mc->ingameGUI->getSentMessages().size();
     delete messageField;
-#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM)
+#if defined(PS2_PLATFORM) || defined(WII_PLATFORM) || defined(CTR_PLATFORM) || defined(X360_PLATFORM)
     const int_t fieldY = height - 124;
 #else
     const int_t fieldY = height - 12;

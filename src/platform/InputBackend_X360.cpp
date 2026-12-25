@@ -187,6 +187,7 @@ PadAction gameplayAction(std::uint32_t bit)
     case BIT_X:           return keyAction(lwjgl::Keyboard::KEY_E);      // inventory
     case BIT_Y:           return keyAction(lwjgl::Keyboard::KEY_Q);      // drop
     case BIT_BACK:        return keyAction(lwjgl::Keyboard::KEY_TAB);    // player list
+    case BIT_DPAD_UP:     return keyAction(lwjgl::Keyboard::KEY_T);      // chat (opens the on-screen keyboard)
     case BIT_START:       return keyAction(lwjgl::Keyboard::KEY_ESCAPE); // pause
     case BIT_RIGHT_THUMB: return keyAction(lwjgl::Keyboard::KEY_F5);     // perspective
     case BIT_LB:          return wheelAction(1);                         // previous slot
