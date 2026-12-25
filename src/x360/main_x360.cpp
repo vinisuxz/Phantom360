@@ -162,6 +162,8 @@ static void watchdog()
 	{
 		std::this_thread::sleep_for(std::chrono::seconds(1));
 		const unsigned beat = x360perf::g_beat.load(std::memory_order_relaxed);
+		if (beat == 0)
+			continue; // still booting: no frame has been drawn yet
 		if (beat != last)
 		{
 			last = beat;
