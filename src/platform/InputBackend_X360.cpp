@@ -205,7 +205,7 @@ std::uint32_t textBitsFor(std::uint32_t bit)
     case BIT_A:        return PLATFORM_TEXT_TYPE;
     case BIT_B:        return PLATFORM_TEXT_CLOSE;
     case BIT_X:        return PLATFORM_TEXT_BACK;
-    case BIT_Y:        return PLATFORM_TEXT_SHIFT;
+    case BIT_Y:        return PLATFORM_TEXT_SPACE;
     case BIT_BACK:     return PLATFORM_TEXT_CLOSE;
     case BIT_START:    return PLATFORM_TEXT_ENTER;
     case BIT_DPAD_UP:    return PLATFORM_TEXT_UP;
@@ -412,6 +412,13 @@ void platformPollGamepad(bool menuContext)
     for (int i = 0; i < kTrackedTriggers; ++i)
     {
         const bool down = triggers[i] >= kTriggerPressThreshold;
+        if (i == 1 && down)
+        {
+            // RT held = capital letters on the on-screen keyboard.
+            s_textHeld |= PLATFORM_TEXT_SHIFT;
+            if (!freshPad && !s_prevTrigger[i])
+                s_textPressed |= PLATFORM_TEXT_SHIFT;
+        }
         if (!freshPad)
         {
             // RT (1) attacks with the left mouse button, LT (0) uses with the right one.

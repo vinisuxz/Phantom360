@@ -507,6 +507,10 @@ void EntityRenderer::updateLightmap()
             legacyLookRgb(red, green, blue);
 #endif
 
+#if defined(X360_PLATFORM)
+        // Full bright: every lightmap entry is white, so nothing renders dark.
+        red = green = blue = 1.0f;
+#endif
         int_t r = static_cast<int_t>(red * 255.0f);
         int_t g = static_cast<int_t>(green * 255.0f);
         int_t b = static_cast<int_t>(blue * 255.0f);
