@@ -611,7 +611,7 @@ void NetClientHandler::handleFlying(Packet10Flying* packet)
 #ifdef X360_PLATFORM
     {
         static int floorLogs = 0;
-        if (floorLogs < 60 && packet->moving)
+        if (floorLogs < 150 && packet->moving)
         {
             ++floorLogs;
             const int bx = MathHelper::floor_double(posX);
@@ -622,6 +622,20 @@ void NetClientHandler::handleFlying(Packet10Flying* packet)
                         static_cast<int>(worldClient->getBlockMetadata(bx, by, bz)),
                         worldClient->chunkExists(bx >> 4, bz >> 4) ? 1 : 0,
                         static_cast<int>(worldClient->getBlockId(bx, by - 1, bz)));
+            // 3x3 neighbourhood at feet and head level: id.meta, rows z-1..z+1, cols x-1..x+1
+            char grid[512];
+            int gn = 0;
+            for (int lvl = 1; lvl <= 2; ++lvl)
+            {
+                gn += snprintf(grid + gn, sizeof(grid) - gn, "L%d:", lvl);
+                for (int dz = -1; dz <= 1; ++dz)
+                    for (int dx = -1; dx <= 1; ++dx)
+                        gn += snprintf(grid + gn, sizeof(grid) - gn, " %d.%d",
+                                       static_cast<int>(worldClient->getBlockId(bx + dx, by + lvl, bz + dz)),
+                                       static_cast<int>(worldClient->getBlockMetadata(bx + dx, by + lvl, bz + dz)));
+                gn += snprintf(grid + gn, sizeof(grid) - gn, " |");
+            }
+            MC_LOG_INFO("floor", "near %s\n", grid);
         }
     }
 #endif
@@ -1377,6 +1391,8 @@ void NetClientHandler::handleExplosion(Packet60Explosion* packet)
 
 void NetClientHandler::handleOpenWindow(Packet100OpenWindow* packet)
 {
+    MC_LOG_INFO("win", "open id=%d type=%d slots=%d\n", static_cast<int>(packet->windowId),
+                static_cast<int>(packet->inventoryType), static_cast<int>(packet->slotsCount));
     if (packet->inventoryType == 0)
     {
         // Chest
@@ -1470,6 +1486,8 @@ void NetClientHandler::handleSetSlot(Packet103SetSlot* packet)
 
 void NetClientHandler::handleTransaction(Packet106Transaction* packet)
 {
+    MC_LOG_INFO("win", "transaction id=%d action=%d accepted=%d\n", static_cast<int>(packet->windowId),
+                static_cast<int>(packet->action), packet->accepted ? 1 : 0);
     Container* container = nullptr;
     
     if (packet->windowId == 0)
@@ -1500,6 +1518,8 @@ void NetClientHandler::handleWindowItems(Packet104WindowItems* packet)
     if (packet == nullptr)
         return;
 
+    MC_LOG_INFO("win", "items id=%d n=%d\n", static_cast<int>(packet->windowId),
+                static_cast<int>(packet->itemStack.size()));
     Container *container = nullptr;
     if (packet->windowId == 0)
         container = mc->thePlayer->inventorySlots;

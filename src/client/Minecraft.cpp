@@ -2039,6 +2039,9 @@ void Minecraft::runTick()
     ClientProfiler::tickPhase("stats", System::nanoTime() - clientPhaseStartNs);
 
     clientPhaseStartNs = System::nanoTime();
+#ifdef X360_PLATFORM
+    x360perf::mark("t-gui");
+#endif
     ingameGUI->updateTick();
     entityRenderer->getMouseOver(1.0f);
     ClientProfiler::tickPhase("mouseOver", System::nanoTime() - clientPhaseStartNs);
@@ -2056,6 +2059,9 @@ void Minecraft::runTick()
     if (!isGamePaused && theWorld != nullptr)
     {
         clientPhaseStartNs = System::nanoTime();
+#ifdef X360_PLATFORM
+    x360perf::mark("t-ctrl");
+#endif
         playerController->updateController();
         ClientProfiler::tickPhase("controller", System::nanoTime() - clientPhaseStartNs);
     }
@@ -2119,6 +2125,9 @@ void Minecraft::runTick()
     {
 #if PLATFORM_PS2
         ps2SetMenuPad(isScreenOwnedByPlayer2() ? 1 : 0);
+#endif
+#ifdef X360_PLATFORM
+    x360perf::mark("t-screeninput");
 #endif
         GuiScreen *screenBefore = currentScreen;
         currentScreen->handleInput();
@@ -2446,6 +2455,9 @@ void Minecraft::runTick()
         if (!isGamePaused)
         {
             clientPhaseStartNs = System::nanoTime();
+#ifdef X360_PLATFORM
+    x360perf::mark("t-er");
+#endif
             entityRenderer->updateRenderer();
             ClientProfiler::tickPhase("erTick", System::nanoTime() - clientPhaseStartNs);
         }
@@ -2456,6 +2468,9 @@ void Minecraft::runTick()
             if (theWorld->field_27172_i > 0)
                 theWorld->field_27172_i--;
             clientPhaseStartNs = System::nanoTime();
+#ifdef X360_PLATFORM
+    x360perf::mark("t-entities");
+#endif
             theWorld->updateEntities();
             ClientProfiler::tickPhase("entities", System::nanoTime() - clientPhaseStartNs);
 #if defined(PS2_PLATFORM)
@@ -2469,6 +2484,9 @@ void Minecraft::runTick()
         {
             theWorld->setAllowedMobSpawns(theWorld->difficultySetting > 0, true);
             clientPhaseStartNs = System::nanoTime();
+#ifdef X360_PLATFORM
+    x360perf::mark("t-worldtick");
+#endif
             theWorld->tick();
             ClientProfiler::tickPhase("worldTick", System::nanoTime() - clientPhaseStartNs);
             DynamicLights::tick(this);
@@ -2485,6 +2503,9 @@ void Minecraft::runTick()
         if (!isGamePaused)
         {
             clientPhaseStartNs = System::nanoTime();
+#ifdef X360_PLATFORM
+    x360perf::mark("t-fx");
+#endif
             effectRenderer->updateEffects();
             ClientProfiler::tickPhase("effects", System::nanoTime() - clientPhaseStartNs);
         }

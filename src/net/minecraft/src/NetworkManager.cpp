@@ -1,5 +1,8 @@
 #include "platform/Log.h"
 #include "NetworkManager.h"
+#ifdef X360_PLATFORM
+#include "x360/render/X360Perf.h"
+#endif
 
 #include <chrono>
 #include <iostream>
@@ -897,7 +900,13 @@ void NetworkManager::processReadPackets()
 #if defined(CTR_PLATFORM)
 				const int_t dispatchedPacketId = packet->getPacketId();
 #endif
+#ifdef X360_PLATFORM
+				x360perf::g_pktProc.store(static_cast<int>(packet->getPacketId()), std::memory_order_relaxed);
+#endif
 				packet->processPacket(*netHandler);
+#ifdef X360_PLATFORM
+				x360perf::g_pktProc.store(-1, std::memory_order_relaxed);
+#endif
 #if defined(CTR_PLATFORM)
 				// The login/respawn has now (re)established the world the
 				// packets behind it belong to; entity packets decoded from
