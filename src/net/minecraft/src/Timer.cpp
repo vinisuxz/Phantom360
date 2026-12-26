@@ -19,6 +19,32 @@ Timer::Timer(float f) :
 
 void Timer::updateTimer()
 {
+#if defined(X360_PLATFORM)
+	// The console's wall clock and monotonic clock are not trusted to agree:
+	// the sync logic below scaled game speed by their ratio, which made the
+	// client tick faster than 20 TPS (the 1.8 anti-cheat reads that as a
+	// timer cheat). Run purely from the monotonic clock instead.
+	{
+		const long_t nowNs = System::nanoTime();
+		double dt = (x360LastNs == 0) ? 0.0 : static_cast<double>(nowNs - x360LastNs) / 1.0e9;
+		x360LastNs = nowNs;
+		if (dt < 0.0)
+			dt = 0.0;
+		if (dt > 1.0)
+			dt = 1.0;
+		elapsedPartialTicks += dt * (double)timerSpeed * (double)ticksPerSecond;
+		elapsedTicks = JavaArithmetic::floatToInt(elapsedPartialTicks);
+		elapsedPartialTicks -= elapsedTicks;
+		if (elapsedTicks > 3)
+		{
+			// Never burst more than 3 ticks into one frame: a burst reaches the
+			// server as a flurry of movement packets.
+			elapsedTicks = 3;
+		}
+		renderPartialTicks = elapsedPartialTicks;
+		return;
+	}
+#endif
 	long_t l = System::currentTimeMillis();
 	long_t l1 = JavaArithmetic::longSub(l, lastSyncSysClock);
 	long_t l2 = System::nanoTime() / 0xf4240LL;

@@ -1075,6 +1075,7 @@ void Minecraft::run()
 #ifdef X360_PLATFORM
                 x360perf::g_tickMs += x360perf::ms(x360TickStart, x360perf::Clock::now());
                 x360perf::g_ticks += clientTicksThisFrame;
+                x360perf::g_tickCount.fetch_add(static_cast<unsigned>(clientTicksThisFrame), std::memory_order_relaxed);
 #endif
 #ifdef PS2_PERF_HARNESS
                 Ps2PerfHarness::tick(this, l2);

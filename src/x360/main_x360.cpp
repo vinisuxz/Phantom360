@@ -179,13 +179,17 @@ static void watchdog()
 		const unsigned mvNow = x360perf::g_movePkts.load(std::memory_order_relaxed);
 		const unsigned mvRate = mvNow - lastMv;
 		lastMv = mvNow;
+		static unsigned lastTk = 0;
+		const unsigned tkNow = x360perf::g_tickCount.load(std::memory_order_relaxed);
+		const unsigned tkRate = tkNow - lastTk;
+		lastTk = tkNow;
 		const long heapKB = 0; // mallinfo from another thread is not safe: removed
 		++secs;
-		if ((secs % 10) == 0 || (mvRate > 22 && mvLogs < 60))
+		if ((secs % 10) == 0 || ((mvRate > 22 || tkRate > 22) && mvLogs < 60))
 		{
-			if (mvRate > 22)
+			if (mvRate > 22 || tkRate > 22)
 				++mvLogs;
-			MC_LOG_INFO("x360", "heap=%ldKB movePkts/s=%u beat=%u\n", heapKB, mvRate, x360perf::g_beat.load());
+			MC_LOG_INFO("x360", "ticks/s=%u movePkts/s=%u beat=%u\n", tkRate, mvRate, x360perf::g_beat.load());
 		}
 		if (FILE* f = std::fopen("game:last_state.txt", "wb"))
 		{

@@ -22,4 +22,5 @@ private:
 	long_t lastSyncHRClock;
 	long_t accumulatedSysClock;
 	double timeSyncAdjustment;
+	long_t x360LastNs = 0;
 };
