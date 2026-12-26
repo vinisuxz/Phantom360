@@ -234,6 +234,14 @@ void tick(Minecraft *mc)
 {
     if (mc == nullptr || mc->gameSettings == nullptr)
         return;
+#if defined(X360_PLATFORM)
+    // Disabled on the console: the 1.8 server swaps whole worlds under the
+    // client, and this feature keeps raw Entity pointers and relights blocks
+    // wherever a (possibly remote, possibly stale) entity stands. The last
+    // crash breadcrumb sat right after the world tick, before this ran.
+    reset();
+    return;
+#endif
 
     World *world = mc->theWorld;
     if (world == nullptr)
