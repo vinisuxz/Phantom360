@@ -4,6 +4,9 @@
 // 0x35 size) are already correct here.
 
 #include "ProtocolTranslator189.h"
+#ifdef X360_PLATFORM
+#include "x360/render/X360Perf.h"
+#endif
 
 #include <cstdio>
 #include <cstring>
@@ -1113,6 +1116,9 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
 	}
 	case kNFlying:
 	{
+#ifdef X360_PLATFORM
+		x360perf::g_movePkts.fetch_add(1, std::memory_order_relaxed);
+#endif
 		Writer w;
 		w.u8(c.u8()); // onGround
 		if (!c.ok || c.left != 0)
@@ -1122,6 +1128,9 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
 	}
 	case kNPos:
 	{
+#ifdef X360_PLATFORM
+		x360perf::g_movePkts.fetch_add(1, std::memory_order_relaxed);
+#endif
 		const double x = c.f64(), y = c.f64();
 		c.f64(); // stance: 1.8.9 has no separate stance field
 		const double z = c.f64();
@@ -1144,6 +1153,9 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
 	}
 	case kNLook:
 	{
+#ifdef X360_PLATFORM
+		x360perf::g_movePkts.fetch_add(1, std::memory_order_relaxed);
+#endif
 		const float yaw = c.f32(), pitch = c.f32();
 		const uint8_t ground = c.u8();
 		if (!c.ok || c.left != 0)
@@ -1162,6 +1174,9 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
 	}
 	case kNPosLook:
 	{
+#ifdef X360_PLATFORM
+		x360perf::g_movePkts.fetch_add(1, std::memory_order_relaxed);
+#endif
 		const double x = c.f64(), y = c.f64();
 		c.f64(); // stance
 		const double z = c.f64();

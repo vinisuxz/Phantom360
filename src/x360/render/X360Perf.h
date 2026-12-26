@@ -23,6 +23,7 @@ inline std::atomic<const char*> g_sockRead{"-"};
 inline std::atomic<const char*> g_sockWrite{"-"};
 inline std::atomic<unsigned> g_beat{0};
 inline std::atomic<int> g_pktIn{-1};  // last 1.8 clientbound packet id being translated
+inline std::atomic<unsigned> g_movePkts{0}; // serverbound movement packets sent
 inline std::atomic<int> g_pktProc{-1}; // native packet id the game thread is dispatching
 inline std::atomic<int> g_pktOut{-1}; // last native serverbound packet id being translated
 inline void mark(const char* s) { g_stage.store(s, std::memory_order_relaxed); }

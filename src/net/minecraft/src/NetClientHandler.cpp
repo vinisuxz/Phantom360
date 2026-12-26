@@ -1486,8 +1486,6 @@ void NetClientHandler::handleSetSlot(Packet103SetSlot* packet)
 
 void NetClientHandler::handleTransaction(Packet106Transaction* packet)
 {
-    MC_LOG_INFO("win", "transaction id=%d action=%d accepted=%d\n", static_cast<int>(packet->windowId),
-                static_cast<int>(packet->action), packet->accepted ? 1 : 0);
     Container* container = nullptr;
     
     if (packet->windowId == 0)

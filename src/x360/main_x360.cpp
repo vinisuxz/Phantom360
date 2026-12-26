@@ -12,6 +12,7 @@
 #include <cstdio>
 #include <cstring>
 #include <cerrno>
+#include <malloc.h>
 #include <sys/socket.h>
 #include <unistd.h>
 
@@ -173,8 +174,23 @@ static void watchdog()
 	for (;;)
 	{
 		std::this_thread::sleep_for(std::chrono::seconds(1));
+		static unsigned lastMv = 0;
+		static int secs = 0, mvLogs = 0;
+		const unsigned mvNow = x360perf::g_movePkts.load(std::memory_order_relaxed);
+		const unsigned mvRate = mvNow - lastMv;
+		lastMv = mvNow;
+		const struct mallinfo mi = mallinfo();
+		const long heapKB = static_cast<long>(static_cast<unsigned>(mi.uordblks) / 1024u);
+		++secs;
+		if ((secs % 10) == 0 || (mvRate > 22 && mvLogs < 60))
+		{
+			if (mvRate > 22)
+				++mvLogs;
+			MC_LOG_INFO("x360", "heap=%ldKB movePkts/s=%u beat=%u\n", heapKB, mvRate, x360perf::g_beat.load());
+		}
 		if (FILE* f = std::fopen("game:last_state.txt", "wb"))
 		{
+			std::fprintf(f, "heapKB=%ld mv=%u ", heapKB, mvRate);
 			std::fprintf(f, "beat=%u stage=%s sockRead=%s sockWrite=%s lastS2C=0x%02x lastC2S=0x%02x proc=%d\n",
 			             x360perf::g_beat.load(), x360perf::g_stage.load(), x360perf::g_sockRead.load(),
 			             x360perf::g_sockWrite.load(), static_cast<unsigned>(x360perf::g_pktIn.load()),
