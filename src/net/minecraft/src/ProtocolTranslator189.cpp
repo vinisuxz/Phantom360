@@ -2175,6 +2175,68 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		pushNative(out, kNChat, w);
 		return;
 	}
+	case kMaps:
+	{
+		// 1.8 map update -> native Packet131 (itemData): one packet per column
+		// ([0, column, firstRow, colours...]) plus one for the icons ([1, icons...]).
+		const int32_t mapId = static_cast<int32_t>(c.varint());
+		c.u8(); // scale: no native counterpart
+		const uint32_t iconCount = c.varint();
+		if (!c.ok || iconCount > 256)
+			return;
+		std::vector<uint8_t> icons;
+		for (uint32_t i = 0; i < iconCount; ++i)
+		{
+			icons.push_back(c.u8());
+			icons.push_back(c.u8());
+			icons.push_back(c.u8());
+		}
+		const int columns = c.u8();
+		if (!c.ok)
+			return;
+		int rows = 0, mx = 0, mz = 0;
+		std::vector<uint8_t> data;
+		if (columns > 0)
+		{
+			rows = c.u8();
+			mx = c.u8();
+			mz = c.u8();
+			const uint32_t len = c.varint();
+			if (!c.ok || len > c.left)
+				return;
+			data.assign(c.p, c.p + len);
+			c.skip(len);
+		}
+		if (!c.ok)
+			return;
+		{
+			Writer w;
+			w.i16(358);
+			w.i16(static_cast<int16_t>(mapId));
+			w.u8(static_cast<uint8_t>(1 + icons.size() > 255 ? 255 : 1 + icons.size()));
+			w.u8(1);
+			if (icons.size() > 254)
+				icons.resize(254);
+			w.raw(icons.data(), icons.size());
+			pushNative(out, kNMapData, w);
+		}
+		for (int col = 0; col < columns && rows > 0; ++col)
+		{
+			if (static_cast<std::size_t>(rows) * columns > data.size() || mx + col >= 128 || mz + rows > 128)
+				break;
+			Writer w;
+			w.i16(358);
+			w.i16(static_cast<int16_t>(mapId));
+			w.u8(static_cast<uint8_t>(3 + rows));
+			w.u8(0);
+			w.u8(static_cast<uint8_t>(mx + col));
+			w.u8(static_cast<uint8_t>(mz));
+			for (int row = 0; row < rows; ++row)
+				w.u8(data[static_cast<std::size_t>(col + row * columns)]);
+			pushNative(out, kNMapData, w);
+		}
+		return;
+	}
 	case kTitle:
 	{
 		const int32_t action = static_cast<int32_t>(c.varint());
@@ -2297,11 +2359,18 @@ void translateClientbound(Session189 &s, uint32_t id189,
 			return;
 		{
 			static int posLogs = 0;
-			if (posLogs < 40)
+			if (posLogs < 80)
 			{
 				++posLogs;
-				MC_LOG_INFO("tr189", "posLook x=%.2f y=%.2f z=%.2f yaw=%.0f flags=0x%02x\n", x, y, z,
-				            static_cast<double>(yaw), static_cast<unsigned>(flags));
+				double cx, cy, cz;
+				{
+					std::lock_guard<std::mutex> g2(s.posMutex);
+					cx = s.posX;
+					cy = s.posY;
+					cz = s.posZ;
+				}
+				MC_LOG_INFO("tr189", "posLook server x=%.2f y=%.2f z=%.2f flags=0x%02x | client was %.2f %.2f %.2f\n", x, y, z,
+				            static_cast<unsigned>(flags), cx, cy, cz);
 			}
 		}
 		{

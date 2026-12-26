@@ -9,7 +9,7 @@ public:
 	MapColor(int_t index, int_t color);
 	static void cleanup();
 
-	static MapColor* mapColorArray[16];
+	static MapColor* mapColorArray[64];
 	static MapColor* airColor;
 	static MapColor* grassColor;
 	static MapColor* sandColor;

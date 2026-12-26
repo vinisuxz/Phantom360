@@ -1777,6 +1777,9 @@ void EntityRenderer::renderSplitScreen(float partialTicks, int64_t renderTimeLim
 
             GuiScreen *pScreen = mc->getPlayerScreen(i);
             const bool hasScreen = (mc->currentScreen != nullptr || pScreen != nullptr);
+#ifdef X360_PLATFORM
+            x360perf::mark("gui-overlay");
+#endif
             mc->ingameGUI->renderGameOverlay(partialTicks, hasScreen,
                                              scaledMouseX, scaledMouseY);
 
@@ -1961,6 +1964,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #if PLATFORM_PROFILE_RENDER_PHASES
             const std::uint32_t cycSky = platformProfileRenderPhaseBegin();
 #endif
+#ifdef X360_PLATFORM
+        x360perf::mark("sky");
+#endif
             renderglobal->renderSky(partialTicks);
 #if PLATFORM_PROFILE_RENDER_PHASES
             platformProfileRenderPhaseEnd(cycSky, PlatformRenderPhase::Sky);
@@ -2046,6 +2052,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
         const PlatformDrawSnapshot opaqueDrawStart = platformProfileDrawSnapshot();
 #endif
+#ifdef X360_PLATFORM
+        x360perf::mark("terrain");
+#endif
         renderglobal->sortAndRender(entityliving, 0, partialTicks);
         if (terrainOpaquePass)
             renderTerrainEndPass(RenderTerrainPass::Opaque);
@@ -2067,6 +2076,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
         const PlatformDrawSnapshot entitiesDrawStart = platformProfileDrawSnapshot();
 #endif
 #if !PLATFORM_SKIP_WORLD_ENTITIES
+#ifdef X360_PLATFORM
+        x360perf::mark("entities");
+#endif
         renderglobal->renderEntities(entityliving->getPosition(partialTicks), &frustrum, partialTicks);
 #else
         // Low-cost profiles may skip ordinary world entities, but keep the
@@ -2087,6 +2099,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
         const PlatformDrawSnapshot particlesDrawStart = platformProfileDrawSnapshot();
 #endif
         enableLightmap(partialTicks);
+#ifdef X360_PLATFORM
+        x360perf::mark("particles-lit");
+#endif
         effectrenderer->renderLitParticles(entityliving, partialTicks);
 #endif
         
@@ -2096,6 +2111,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
         
         // Particulas
 #if !PLATFORM_SKIP_WORLD_PARTICLES
+#ifdef X360_PLATFORM
+        x360perf::mark("particles");
+#endif
         effectrenderer->renderParticles(entityliving, partialTicks);
         disableLightmap(partialTicks);
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
@@ -2306,6 +2324,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
         const PlatformDrawSnapshot weatherDrawStart = platformProfileDrawSnapshot();
 #endif
+#ifdef X360_PLATFORM
+        x360perf::mark("weather");
+#endif
         renderRainSnow(partialTicks);
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
         platformProfileDrawCategory(PlatformDrawCategory::Weather, weatherDrawStart);
@@ -2319,6 +2340,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #if !PLATFORM_SKIP_CLOUDS
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
         const PlatformDrawSnapshot cloudsDrawStart = platformProfileDrawSnapshot();
+#endif
+#ifdef X360_PLATFORM
+        x360perf::mark("clouds");
 #endif
         renderglobal->renderClouds(partialTicks);
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
@@ -2339,6 +2363,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #endif
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
             const PlatformDrawSnapshot handDrawStart = platformProfileDrawSnapshot();
+#endif
+#ifdef X360_PLATFORM
+        x360perf::mark("hand");
 #endif
             renderHand(partialTicks, eye);
 #if PLATFORM_PROFILE_RENDER_PHASES

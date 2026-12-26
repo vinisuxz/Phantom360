@@ -1,6 +1,6 @@
 #include "MapColor.h"
 
-MapColor* MapColor::mapColorArray[16] = {nullptr};
+MapColor* MapColor::mapColorArray[64] = {nullptr};
 MapColor* MapColor::airColor = nullptr;
 MapColor* MapColor::grassColor = nullptr;
 MapColor* MapColor::sandColor = nullptr;
@@ -42,13 +42,19 @@ struct MapColorInit
 		MapColor::stoneColor = new MapColor(11, 0x707070);
 		MapColor::waterColor = new MapColor(12, 0x4040ff);
 		MapColor::woodColor = new MapColor(13, 0x685332);
+		// Colours added after 1.2.5 (1.8 map palette), so server maps keep their colours.
+		static const int extra[] = {0xFFFCF5, 0xD87F33, 0xB24CD8, 0x6699D8, 0xE5E533, 0x7FCC19, 0xF27FA5, 0x4C4C4C,
+		                            0x999999, 0x4C7F99, 0x7F3FB2, 0x334CB2, 0x664C33, 0x667F33, 0x993333, 0x191919,
+		                            0xFAEE4D, 0x5CDBD5, 0x4A80FF, 0x00D93A, 0x815631, 0x700200};
+		for (int i = 0; i < 22; ++i)
+			new MapColor(14 + i, extra[i]);
 	}
 } mapColorInit;
 
 
 void MapColor::cleanup()
 {
-    for (int i = 0; i < 16; i++)
+    for (int i = 0; i < 64; i++)
     {
         delete mapColorArray[i];
         mapColorArray[i] = nullptr;

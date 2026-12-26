@@ -27,8 +27,8 @@ void MapItemRenderer::renderMap(EntityPlayer *entityplayer, RenderEngine *render
 {
 	for (int_t i = 0; i < 16384; i++)
 	{
-		byte_t byte0 = mapdata->colors[i];
-		if (byte0 / 4 == 0)
+		const int_t byte0 = static_cast<unsigned char>(mapdata->colors[i]);
+		if (byte0 / 4 == 0 || byte0 / 4 >= 64 || MapColor::mapColorArray[byte0 / 4] == nullptr)
 		{
 			buffer[i] = JavaArithmetic::intShl(((i + i / 128 & 1) * 8 + 16), 24);
 			continue;
