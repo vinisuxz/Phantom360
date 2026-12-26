@@ -1951,6 +1951,22 @@ bool mapNamedSoundEffect189(const std::string &name, int32_t &effect, int32_t &d
 // RenderGlobal::playAuxSFX's 2001 case decodes, so it passes through
 // untouched. iconcrack_ (36, two VarInts -- the item-splash bundle) and
 // every other particle id have no native counterpart and are dropped.
+// Converts 1.8 block data (id | meta << 12) into the native block space.
+// Returns false when the block has no native counterpart (or is air).
+bool remapBlockEffectData(int32_t& data)
+{
+	const uint32_t d = static_cast<uint32_t>(data);
+	const uint32_t id = d & 0xFFF;
+	const uint32_t meta = (d >> 12) & 0xF;
+	if (id == 0 || id >= 256)
+		return false;
+	const protocol::MappedBlock mb = protocol::mapPreFlatteningBlock(static_cast<uint16_t>(id), static_cast<uint8_t>(meta));
+	if (mb.id == 0 || mb.id >= 256)
+		return false;
+	data = static_cast<int32_t>(mb.id | (static_cast<uint32_t>(mb.meta & 0xF) << 12));
+	return true;
+}
+
 bool mapWorldParticleToAuxSfx189(int32_t particleId)
 {
 	switch (particleId)
@@ -2357,6 +2373,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		const uint8_t flags = c.u8();
 		if (!c.ok)
 			return;
+		const float relYaw = yaw, relPitch = pitch;
 		{
 			static int posLogs = 0;
 			if (posLogs < 80)
@@ -2390,6 +2407,19 @@ void translateClientbound(Session189 &s, uint32_t id189,
 			s.posZ = z;
 			s.yaw = yaw;
 			s.pitch = pitch;
+		}
+		if ((flags & 0x18) == 0x18 && relYaw == 0.0f && relPitch == 0.0f)
+		{
+			// Pure position setback: keep the camera where the player
+			// aims instead of snapping it back to a stale rotation.
+			Writer wp;
+			wp.f64(x);
+			wp.f64(y);
+			wp.f64(y + 1.62);
+			wp.f64(z);
+			wp.u8(0);
+			pushNative(out, kNPos, wp);
+			return;
 		}
 		Writer w;
 		w.f64(x);
@@ -3405,12 +3435,14 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		const int32_t effectId = c.i32();
 		int32_t x = 0, y = 0, z = 0;
 		decodePosition(c.i64(), x, y, z);
-		const int32_t data = c.i32();
+		int32_t data = c.i32();
 		c.u8(); // global
 		if (!c.ok)
 			return;
 		if (y < -128 || y > 127)
 			return; // native byte field
+		if (effectId == 2001 && !remapBlockEffectData(data))
+			return;
 		Writer w;
 		w.i32(effectId);
 		w.i32(x);
@@ -3489,6 +3521,8 @@ void translateClientbound(Session189 &s, uint32_t id189,
 			return;
 		effect = 2001; // block-break effect
 		data = static_cast<int32_t>(particleData);
+		if (!remapBlockEffectData(data))
+			return;
 		const int32_t x = floatToBlock(px);
 		const int32_t y = floatToBlock(py);
 		const int32_t z = floatToBlock(pz);
