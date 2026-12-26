@@ -202,6 +202,7 @@ void NetClientHandler::processReadPackets()
 
 void NetClientHandler::handleLogin(Packet1Login* packet)
 {
+    MC_LOG_INFO("join", "handleLogin dim=%d (world %s)\n", static_cast<int>(packet->dimension), worldClient != nullptr ? "exists" : "none");
     // A re-sent login packet (respawn, server world change) arrives on a live
     // session, where the previous PlayerControllerMP still owns *this* handler.
     // Destroying it inline would delete this handler and its NetworkManager
@@ -672,6 +673,14 @@ void NetClientHandler::handleFlying(Packet10Flying* packet)
 
 void NetClientHandler::handlePreChunk(Packet50PreChunk* packet)
 {
+    {
+        static int preLogs = 0;
+        if (preLogs < 400)
+        {
+            ++preLogs;
+            MC_LOG_INFO("chunk", "pre %d,%d %s\n", static_cast<int>(packet->xPosition), static_cast<int>(packet->yPosition), packet->mode ? "load" : "UNLOAD");
+        }
+    }
     if (packet->mode)
         preChunkLoadCount++;
     else
@@ -733,6 +742,14 @@ void NetClientHandler::handleMultiBlockChange(Packet52MultiBlockChange* packet)
 void NetClientHandler::handleMapChunk(Packet51MapChunk* packet)
 {
     mapChunkCount++;
+    {
+        static int mapLogs = 0;
+        if (mapLogs < 400)
+        {
+            ++mapLogs;
+            MC_LOG_INFO("chunk", "map %d,%d\n", static_cast<int>(packet->xCh), static_cast<int>(packet->zCh));
+        }
+    }
 #if PLATFORM_MP_DEFERRED_CHUNKS
     // Keep the initialize packet plus subsequent section deltas compressed for
     // bounded console caches. This lets an evicted 1.2.5 column be reconstructed
@@ -1351,6 +1368,7 @@ void NetClientHandler::handleExperience(Packet43Experience* packet)
 
 void NetClientHandler::handleRespawn(Packet9Respawn* packet)
 {
+    MC_LOG_INFO("join", "handleRespawn dim=%d\n", static_cast<int>(packet->respawnDimension));
     if (packet == nullptr || mc == nullptr || mc->thePlayer == nullptr)
         return;
 
