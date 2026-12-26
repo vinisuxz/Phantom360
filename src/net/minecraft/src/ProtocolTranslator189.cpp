@@ -2439,6 +2439,10 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		if (!c.ok)
 			return;
 		int32_t hp = static_cast<int32_t>(health + 0.5f);
+		// A sliver of health must not round down to "dead": that opens the
+		// death screen on servers that keep players alive at ~0.1 hearts.
+		if (health > 0.0f && hp < 1)
+			hp = 1;
 		if (hp < 0)
 			hp = 0;
 		if (hp > 20)
@@ -2452,6 +2456,37 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		w.i16(static_cast<int16_t>(food));
 		w.f32(saturation);
 		pushNative(out, kNHealth, w);
+		return;
+	}
+	case kChangeGameState:
+	{
+		// 1.8: reason(u8), value(f32). 0 bed, 1 end rain, 2 begin rain,
+		// 3 game mode (0 survival, 1 creative, 2 adventure, 3 spectator).
+		// Native 1.2.5 swaps the rain codes and knows only survival/creative;
+		// spectator is played as survival, with flight coming from abilities.
+		const uint8_t reason = c.u8();
+		const float value = c.f32();
+		if (!c.ok)
+			return;
+		uint8_t nativeReason = 0xFF;
+		uint8_t nativeMode = 0;
+		switch (reason)
+		{
+		case 0: nativeReason = 0; break;
+		case 1: nativeReason = 2; break;
+		case 2: nativeReason = 1; break;
+		case 3:
+			nativeReason = 3;
+			nativeMode = (static_cast<int>(value + 0.5f) == 1) ? 1 : 0;
+			break;
+		default: break;
+		}
+		if (nativeReason == 0xFF)
+			return;
+		Writer w;
+		w.u8(nativeReason);
+		w.u8(nativeMode);
+		pushNative(out, kNBed, w);
 		return;
 	}
 	case kRespawn:

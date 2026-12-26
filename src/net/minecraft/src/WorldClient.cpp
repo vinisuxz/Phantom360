@@ -1,4 +1,7 @@
 #include "WorldClient.h"
+#ifdef X360_PLATFORM
+#include "x360/render/X360Perf.h"
+#endif
 #include "platform/Log.h"
 #include "WorldSettings.h"
 #include "WorldInfo.h"
@@ -244,7 +247,13 @@ void WorldClient::tick()
 #if !PLATFORM_MP_DEFERRED_CHUNKS
 	// Desktop keeps its historical dispatch point: the pending-entity retry
 	// above runs on last tick's queue, then the socket queue drains here.
+#ifdef X360_PLATFORM
+	x360perf::mark("wt-packets");
+#endif
 	sendQueue->processReadPackets();
+#ifdef X360_PLATFORM
+	x360perf::mark("wt-blockchanges");
+#endif
 #endif
 	for (auto it = pendingBlockChanges.begin(); it != pendingBlockChanges.end();)
 	{
@@ -260,9 +269,18 @@ void WorldClient::tick()
 		else ++it;
 	}
 
+#ifdef X360_PLATFORM
+	x360perf::mark("wt-unload");
+#endif
 	if (clientChunkProvider != nullptr)
 		clientChunkProvider->unload100OldestChunks();
+#ifdef X360_PLATFORM
+	x360perf::mark("wt-randomblocks");
+#endif
 	updateBlocksAndPlayCaveSounds();
+#ifdef X360_PLATFORM
+	x360perf::mark("wt-end");
+#endif
 #if PLATFORM_PS2 && PLATFORM_MP_DEFERRED_CHUNKS && MC_LOG_LEVEL >= 2
 	// Sample the actual working set without materializing missing chunks.
 	static unsigned int healthTicks = 0;
@@ -329,7 +347,15 @@ void WorldClient::updateBlocksAndPlayCaveSounds()
 		if (clientChunkProvider == nullptr || !clientChunkProvider->chunkExists(pair.chunkXPos, pair.chunkZPos))
 			continue;
 #endif
+#if !PLATFORM_BOUNDED_WORLD && defined(X360_PLATFORM)
+		// The 1.8 server swaps whole worlds under the client (lobby <-> match):
+		// a chunk left in the tick list after its unload must not be ticked.
+		if (!chunkExists(pair.chunkXPos, pair.chunkZPos))
+			continue;
+#endif
 		Chunk *chunk = getChunkFromChunkCoords(pair.chunkXPos, pair.chunkZPos);
+		if (chunk == nullptr)
+			continue;
 		func_48458_a(JavaArithmetic::intMul(pair.chunkXPos, 16), JavaArithmetic::intMul(pair.chunkZPos, 16), chunk);
 	}
 }
