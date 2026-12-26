@@ -462,3 +462,110 @@ const PlatformKeyboardHints& platformKeyboardHints()
 }
 
 const char* platformInputDebugLine() { return ""; }
+
+// ---------------------------------------------------------------------------
+// Mouse USB, lido pelo plugin mouse360.xex
+// ---------------------------------------------------------------------------
+namespace
+{
+// Tem que ser igual a struct do plugin.
+struct Mouse360
+{
+    std::uint32_t magica1, magica2;
+    volatile std::uint32_t versao, conectado;
+    volatile std::int32_t x, y, roda; // somas acumuladas
+    volatile std::uint32_t botoes;
+    volatile std::uint32_t apertos[3]; // conta cada clique, mesmo os rapidos
+};
+
+const Mouse360 *procurarMouse360()
+{
+    for (std::uint32_t a = 0x91440000u; a < 0x91480000u; a += 16)
+    {
+        if ((a & 0xFFFu) == 0 && !MmIsAddressValid(reinterpret_cast<const void *>(a)))
+        {
+            a += 0x1000 - 16;
+            continue;
+        }
+        const Mouse360 *m = reinterpret_cast<const Mouse360 *>(a);
+        if (m->magica1 == 0x4D4F5553u && m->magica2 == 0x33363021u && m->versao == 1)
+            return m;
+    }
+    return nullptr;
+}
+} // namespace
+
+// Chamado uma vez por quadro por Display_x360.cpp.
+void x360PollUsbMouse()
+{
+    static const Mouse360 *m = nullptr;
+    static int espera = 0;
+    static std::int32_t ultX = 0, ultY = 0, ultRoda = 0;
+    static std::uint32_t ultApertos[3] = {};
+    static bool baixo[3] = {};
+
+    if (m == nullptr)
+    {
+        if (espera-- > 0)
+            return;
+        espera = 120;
+        m = procurarMouse360();
+        if (m == nullptr)
+            return;
+        ultX = m->x;
+        ultY = m->y;
+        ultRoda = m->roda;
+        for (int i = 0; i < 3; ++i)
+            ultApertos[i] = m->apertos[i];
+        xsdk_log_write("x360 input: plugin mouse360 encontrado");
+    }
+
+    const std::int32_t x = m->x, y = m->y, roda = m->roda;
+    const int dx = x - ultX, dy = y - ultY, dw = roda - ultRoda;
+    ultX = x;
+    ultY = y;
+    ultRoda = roda;
+
+    if (dx != 0 || dy != 0)
+    {
+        if (lwjgl::Mouse::isGrabbed())
+        {
+            lwjgl::Mouse::detail::pushMotion(s_cursorX, s_cursorY, dx, dy);
+        }
+        else
+        {
+            const int w = static_cast<int>(lwjgl::Display::getWidth());
+            const int h = static_cast<int>(lwjgl::Display::getHeight());
+            int nx = s_cursorX + dx, ny = s_cursorY + dy;
+            if (nx < 0) nx = 0;
+            if (ny < 0) ny = 0;
+            if (nx > w - 1) nx = w - 1;
+            if (ny > h - 1) ny = h - 1;
+            lwjgl::Mouse::detail::pushMotion(nx, ny, nx - s_cursorX, ny - s_cursorY);
+            s_cursorX = nx;
+            s_cursorY = ny;
+            s_pointerMode = true;
+        }
+    }
+
+    if (dw != 0)
+        lwjgl::Mouse::detail::pushWheel(dw > 0 ? 1 : -1, s_cursorX, s_cursorY);
+
+    const std::uint32_t botoes = m->botoes;
+    for (int i = 0; i < 3; ++i)
+    {
+        const std::uint32_t apertos = m->apertos[i];
+        const bool agora = (botoes >> i) & 1u;
+        if (apertos != ultApertos[i] && !baixo[i])
+        {
+            lwjgl::Mouse::detail::pushButton(i, true, s_cursorX, s_cursorY);
+            baixo[i] = true;
+        }
+        ultApertos[i] = apertos;
+        if (baixo[i] && !agora)
+        {
+            lwjgl::Mouse::detail::pushButton(i, false, s_cursorX, s_cursorY);
+            baixo[i] = false;
+        }
+    }
+}

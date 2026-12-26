@@ -53,7 +53,11 @@ void MouseHelper::mouseXYChange()
 
 	// Safety clamp: real user input should not need hundreds of pixels in one
 	// frame on PS2.  This also protects PC from relative-mode warp spikes.
+#if defined(X360_PLATFORM)
+	const int_t maxDelta = 1000; // mouse de 500 Hz passa facil de 80 por quadro
+#else
 	const int_t maxDelta = 80;
+#endif
 	if (rawX >  maxDelta) rawX =  maxDelta;
 	if (rawX < -maxDelta) rawX = -maxDelta;
 	if (rawY >  maxDelta) rawY =  maxDelta;

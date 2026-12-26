@@ -1386,7 +1386,7 @@ void EntityRenderer::updateCameraAndRender(float partialTicks)
             }
         }
 #endif
-#if defined(PS2_PLATFORM)
+#if defined(PS2_PLATFORM) || defined(X360_PLATFORM)
         // USB mouse (Ps2UsbInput feeds the fake mouse queue). The stick above
         // keeps its own direct path with its own speed; the mouse gets this
         // separate one, scaled by PLATFORM_MOUSE_CAMERA_SCALE, so each can be
