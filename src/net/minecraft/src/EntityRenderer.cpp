@@ -1,6 +1,7 @@
 #include "EntityRenderer.h"
 #ifdef X360_PLATFORM
 #include "x360/render/X360Perf.h"
+#include "Holograms.h"
 #endif
 #if defined(CTR_PLATFORM)
 #include "legacy/LegacyPanorama.h"
@@ -2080,6 +2081,7 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
         x360perf::mark("entities");
 #endif
         renderglobal->renderEntities(entityliving->getPosition(partialTicks), &frustrum, partialTicks);
+        holograms::render(mc);
 #else
         // Low-cost profiles may skip ordinary world entities, but keep the
         // camera/player entity in third person so F5 remains usable.

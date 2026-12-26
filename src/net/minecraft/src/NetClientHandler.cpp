@@ -9,6 +9,7 @@
 #include "java/JavaNetwork.h"
 #include "NetHandler.h"
 #include "Minecraft.h"
+#include "Holograms.h"
 #include "MapStorage.h"
 #include "NetworkManager.h"
 #include "WorldClient.h"
@@ -607,6 +608,23 @@ void NetClientHandler::handleFlying(Packet10Flying* packet)
         pitch = packet->pitch;
     }
     
+#ifdef X360_PLATFORM
+    {
+        static int floorLogs = 0;
+        if (floorLogs < 60 && packet->moving)
+        {
+            ++floorLogs;
+            const int bx = MathHelper::floor_double(posX);
+            const int bz = MathHelper::floor_double(posZ);
+            const int by = MathHelper::floor_double(posY - player->yOffset - 0.5);
+            MC_LOG_INFO("floor", "setback feet=%.2f block(%d,%d,%d) id=%d meta=%d chunk=%d below id=%d\n", posY - player->yOffset, bx, by, bz,
+                        static_cast<int>(worldClient->getBlockId(bx, by, bz)),
+                        static_cast<int>(worldClient->getBlockMetadata(bx, by, bz)),
+                        worldClient->chunkExists(bx >> 4, bz >> 4) ? 1 : 0,
+                        static_cast<int>(worldClient->getBlockId(bx, by - 1, bz)));
+        }
+    }
+#endif
     playerSP->ySize = 0.0f;
     playerSP->motionX = playerSP->motionY = playerSP->motionZ = 0.0;
     playerSP->setPositionAndRotation(posX, posY, posZ, yaw, pitch);
@@ -940,6 +958,12 @@ void NetClientHandler::handleCollect(Packet22Collect* packet)
 
 void NetClientHandler::handleChat(Packet3Chat* packet)
 {
+    // Hologram overlay ops from the translator (\x01H...).
+    if (packet->message.size() > 2 && packet->message[0] == '\x01' && packet->message[1] == 'H')
+    {
+        holograms::handleMessage(packet->message);
+        return;
+    }
     // Title from the 1.8 translator: "\x01T" fadeIn \x02 stay \x02 fadeOut \x02 title \x02 subtitle.
     if (packet->message.size() > 2 && packet->message[0] == '\x01' && packet->message[1] == 'T')
     {

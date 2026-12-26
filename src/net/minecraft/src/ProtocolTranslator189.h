@@ -404,6 +404,15 @@ struct Session189
 	// Entity & container bookkeeping: kind per tracked entity, deferred
 	// spawns waiting for metadata, uuid -> profile name map, open window types.
 	std::map<int32_t, EntityKind> entityKinds;
+	// Armor-stand holograms (floating name tags) kept for the client overlay.
+	struct Holo189
+	{
+		int32_t x = 0, y = 0, z = 0; // fixed point, 1/32 block
+		std::string name;
+		bool show = true;
+		uint8_t flags = 0; // armor stand flags (index 10)
+	};
+	std::map<int32_t, Holo189> holos;
 	std::map<int32_t, PendingObject> pendingObjects;
 	std::map<std::string, std::string> playerNames;
 	std::map<uint8_t, WindowKind189> openWindows;

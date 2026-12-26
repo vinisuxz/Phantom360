@@ -1213,12 +1213,15 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
 		if (!convertSlot125To189(c, slot) || c.left != 0)
 			return false;
 		Writer w;
-		w.i64(encodePosition(x, static_cast<int32_t>(y), z));
+		const bool useItem = (dir == -1) && (x == -1) && (z == -1);
+		// Using an item in the air is (-1,-1,-1) on the 1.8 wire.
+		w.i64(useItem ? static_cast<int64_t>(-1) : encodePosition(x, static_cast<int32_t>(y), z));
 		w.i8(dir);
 		w.raw(slot.b);
-		w.u8(8);
-		w.u8(8);
-		w.u8(8); // cursor at the block centre
+		const uint8_t cur = useItem ? 0 : 8;
+		w.u8(cur);
+		w.u8(cur);
+		w.u8(cur); // cursor at the block centre
 		emit189(0x08, w, framesOut);
 		return true;
 	}
@@ -1577,6 +1580,95 @@ KindMeta kindMetaFor(EntityKind kind)
 
 } // namespace
 
+// Reads a 1.8 watcher list and picks out what a hologram needs: the custom
+// name (index 2), name-visible flag (index 3) and armor stand flags (10).
+bool scanHologramMeta189(Cursor &c, Session189::Holo189 &h)
+{
+	for (;;)
+	{
+		const uint8_t key = c.u8();
+		if (!c.ok)
+			return false;
+		if (key == 0x7F)
+			return true;
+		const uint8_t type = static_cast<uint8_t>(key >> 5);
+		const uint8_t index = static_cast<uint8_t>(key & 0x1F);
+		switch (type)
+		{
+		case kMeta189Byte:
+		{
+			const uint8_t v = c.u8();
+			if (index == 3)
+				h.show = v != 0;
+			else if (index == 10)
+				h.flags = v;
+			break;
+		}
+		case kMeta189Short:
+			c.i16();
+			break;
+		case kMeta189Int:
+			c.i32();
+			break;
+		case kMeta189Float:
+			c.f32();
+			break;
+		case kMeta189String:
+		{
+			const std::string v = c.str189();
+			if (index == 2)
+				h.name = v;
+			break;
+		}
+		case kMeta189Slot:
+		{
+			const int16_t id = c.i16();
+			if (id >= 0)
+			{
+				c.u8();
+				c.i16();
+				if (!skipSlotNbt189(c))
+					return false;
+			}
+			break;
+		}
+		case kMeta189Pos:
+			c.i32();
+			c.i32();
+			c.i32();
+			break;
+		case kMeta189Rot:
+			c.f32();
+			c.f32();
+			c.f32();
+			break;
+		default:
+			return false;
+		}
+		if (!c.ok)
+			return false;
+	}
+}
+
+// Sends the hologram to the client overlay (empty name = remove).
+void hologramMsg189(Session189 &s, int32_t eid, std::string &msgOut)
+{
+	const auto it = s.holos.find(eid);
+	if (it == s.holos.end() || !it->second.show || it->second.name.empty())
+	{
+		msgOut = "\x01HR" + std::to_string(eid);
+		return;
+	}
+	const Session189::Holo189 &h = it->second;
+	int off = 240;
+	if (h.flags & 0x10)
+		off = 50;
+	else if (h.flags & 0x01)
+		off = 140;
+	msgOut = "\x01HS" + std::to_string(eid) + "\x02" + std::to_string(h.x) + "\x02" + std::to_string(h.y) + "\x02" +
+	         std::to_string(h.z) + "\x02" + std::to_string(off) + "\x02" + truncateUtf8(h.name, 70);
+}
+
 bool convertEntityMetadata189To125(Cursor &c, EntityKind kind, Writer &w,
                                    MetaHarvest &harvest)
 {
@@ -1876,6 +1968,15 @@ void pushNative(ClientboundOut &out, uint8_t id, const Writer &payload)
 	p.id = id;
 	p.payload = payload.b;
 	out.packets.push_back(std::move(p));
+}
+
+void pushHolo189(Session189 &s, ClientboundOut &out, int32_t eid)
+{
+	std::string msg;
+	hologramMsg189(s, eid, msg);
+	Writer w;
+	w.str125(msg, 119);
+	pushNative(out, kNChat, w);
 }
 
 void pushKick(ClientboundOut &out, const std::string &reason)
@@ -2639,6 +2740,20 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		c.i16(); // velocity: the server sends Packet28 separately
 		if (!c.ok)
 			return;
+		if (type189 == 30)
+		{
+			// Armor stand: only its floating name is shown, as an overlay.
+			Session189::Holo189 h;
+			h.x = x;
+			h.y = y;
+			h.z = z;
+			if (scanHologramMeta189(c, h))
+			{
+				s.holos[eid] = h;
+				pushHolo189(s, out, eid);
+			}
+			return;
+		}
 		const MobPlan plan = planMob189(type189);
 		if (plan.drop)
 			return;
@@ -2717,6 +2832,13 @@ void translateClientbound(Session189 &s, uint32_t id189,
 			const int32_t eid = static_cast<int32_t>(c.varint());
 			if (!c.ok)
 				return;
+			if (s.holos.erase(eid) != 0)
+			{
+				Writer wr;
+				wr.str125("\x01HR" + std::to_string(eid), 119);
+				pushNative(out, kNChat, wr);
+				continue;
+			}
 			s.entityKinds.erase(eid);
 			s.pendingObjects.erase(eid);
 			// Native Packet29 destroys one entity per packet.
@@ -2733,6 +2855,17 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		c.u8(); // onGround: no native field
 		if (!c.ok)
 			return;
+		{
+			const auto ho = s.holos.find(eid);
+			if (ho != s.holos.end())
+			{
+				ho->second.x += dx;
+				ho->second.y += dy;
+				ho->second.z += dz;
+				pushHolo189(s, out, eid);
+				return;
+			}
+		}
 		Writer w;
 		w.i32(eid);
 		w.i8(dx);
@@ -2763,6 +2896,17 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		c.u8(); // onGround
 		if (!c.ok)
 			return;
+		{
+			const auto ho = s.holos.find(eid);
+			if (ho != s.holos.end())
+			{
+				ho->second.x += dx;
+				ho->second.y += dy;
+				ho->second.z += dz;
+				pushHolo189(s, out, eid);
+				return;
+			}
+		}
 		Writer w;
 		w.i32(eid);
 		w.i8(dx);
@@ -2781,6 +2925,17 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		c.u8(); // onGround
 		if (!c.ok)
 			return;
+		{
+			const auto ho = s.holos.find(eid);
+			if (ho != s.holos.end())
+			{
+				ho->second.x = x;
+				ho->second.y = y;
+				ho->second.z = z;
+				pushHolo189(s, out, eid);
+				return;
+			}
+		}
 		Writer w;
 		w.i32(eid);
 		w.i32(x);
@@ -2831,6 +2986,19 @@ void translateClientbound(Session189 &s, uint32_t id189,
 	case kEntityMetadata:
 	{
 		const int32_t eid = static_cast<int32_t>(c.varint());
+		{
+			const auto ho = s.holos.find(eid);
+			if (ho != s.holos.end())
+			{
+				Session189::Holo189 h = ho->second;
+				if (scanHologramMeta189(c, h))
+				{
+					ho->second = h;
+					pushHolo189(s, out, eid);
+				}
+				return;
+			}
+		}
 		EntityKind kind = EntityKind::Unknown;
 		const auto known = s.entityKinds.find(eid);
 		if (known != s.entityKinds.end())
