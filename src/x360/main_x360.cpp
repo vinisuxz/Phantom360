@@ -179,8 +179,7 @@ static void watchdog()
 		const unsigned mvNow = x360perf::g_movePkts.load(std::memory_order_relaxed);
 		const unsigned mvRate = mvNow - lastMv;
 		lastMv = mvNow;
-		const struct mallinfo mi = mallinfo();
-		const long heapKB = static_cast<long>(static_cast<unsigned>(mi.uordblks) / 1024u);
+		const long heapKB = 0; // mallinfo from another thread is not safe: removed
 		++secs;
 		if ((secs % 10) == 0 || (mvRate > 22 && mvLogs < 60))
 		{

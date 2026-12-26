@@ -416,6 +416,39 @@ struct Session189
 	std::map<int32_t, PendingObject> pendingObjects;
 	std::map<std::string, std::string> playerNames;
 	std::map<uint8_t, WindowKind189> openWindows;
+	// openWindows is touched by the reader thread (clientbound) and by the
+	// sender (serverbound): every access goes through these locked helpers.
+	std::mutex windowsMutex;
+	void setWindow(uint8_t id, WindowKind189 kind)
+	{
+		std::lock_guard<std::mutex> g(windowsMutex);
+		openWindows[id] = kind;
+	}
+	void eraseWindow(uint8_t id)
+	{
+		std::lock_guard<std::mutex> g(windowsMutex);
+		openWindows.erase(id);
+	}
+	void clearWindows()
+	{
+		std::lock_guard<std::mutex> g(windowsMutex);
+		openWindows.clear();
+	}
+	bool getWindow(uint8_t id, WindowKind189 &kind)
+	{
+		std::lock_guard<std::mutex> g(windowsMutex);
+		const auto it = openWindows.find(id);
+		if (it == openWindows.end())
+			return false;
+		kind = it->second;
+		return true;
+	}
+	bool windowIsEnchant(uint8_t id)
+	{
+		std::lock_guard<std::mutex> g(windowsMutex);
+		const auto it = openWindows.find(id);
+		return it != openWindows.end() && it->second == WindowKind189::Enchantment;
+	}
 	// 1.8 title state (kept between the set-title / set-subtitle / set-times packets).
 	std::string titleText, subtitleText;
 	int titleFadeIn = 10, titleStay = 70, titleFadeOut = 20;

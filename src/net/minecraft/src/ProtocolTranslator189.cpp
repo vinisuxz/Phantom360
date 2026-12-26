@@ -1308,7 +1308,7 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
 		const int8_t windowId = c.i8();
 		if (!c.ok || c.left != 0)
 			return false;
-		s.openWindows.erase(static_cast<uint8_t>(windowId));
+		s.eraseWindow(static_cast<uint8_t>(windowId));
 		Writer w;
 		w.u8(static_cast<uint8_t>(windowId));
 		emit189(0x0D, w, framesOut);
@@ -1328,9 +1328,7 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
 			return false;
 		// 1.8 Enchanting Table inserted a lapis lazuli slot at index 1;
 		// native slots >= 1 shift +1 on the serverbound wire.
-		const auto wit = s.openWindows.find(static_cast<uint8_t>(windowId));
-		if (wit != s.openWindows.end() &&
-		    wit->second == Session189::WindowKind189::Enchantment && slot >= 1)
+		if (s.windowIsEnchant(static_cast<uint8_t>(windowId)) && slot >= 1)
 		{
 			slot = static_cast<int16_t>(slot + 1);
 		}
@@ -2267,7 +2265,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		s.dimension.store(dim, std::memory_order_release);
 		s.entityKinds.clear();
 		s.pendingObjects.clear();
-		s.openWindows.clear();
+		s.clearWindows();
 		Writer w;
 		w.i32(eid); // native Packet1Login: the first int doubles as the entity id
 		w.str125(s.username, 16);
@@ -2469,7 +2467,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		// client rebuilds its world; drop our bookkeeping with it.
 		s.entityKinds.clear();
 		s.pendingObjects.clear();
-		s.openWindows.clear();
+		s.clearWindows();
 		Writer w;
 		w.i32(dim);
 		w.u8(difficulty);
@@ -3215,7 +3213,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 			pushNative(out, kNChat, m);
 			return;
 		}
-		s.openWindows[windowId] = kind;
+		s.setWindow(windowId, kind);
 		Writer w;
 		w.u8(windowId);
 		w.i8(static_cast<int8_t>(nativeType));
@@ -3229,7 +3227,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		const uint8_t windowId = c.u8();
 		if (!c.ok)
 			return;
-		s.openWindows.erase(windowId);
+		s.eraseWindow(windowId);
 		Writer w;
 		w.i8(static_cast<int8_t>(windowId));
 		pushNative(out, kNCloseWindow, w);
@@ -3244,9 +3242,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 			return;
 		if (windowId > 0)
 		{
-			const auto wit = s.openWindows.find(static_cast<uint8_t>(windowId));
-			if (wit != s.openWindows.end() &&
-			    wit->second == Session189::WindowKind189::Enchantment)
+			if (s.windowIsEnchant(static_cast<uint8_t>(windowId)))
 			{
 				if (slot == 1)
 					return; // 1.8 lapis slot has no 1.2.5 counterpart
@@ -3267,10 +3263,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		const int16_t count = c.i16();
 		if (!c.ok || count < 0)
 			return;
-		const auto wit = s.openWindows.find(windowId);
-		const bool isEnchant =
-		    wit != s.openWindows.end() &&
-		    wit->second == Session189::WindowKind189::Enchantment;
+		const bool isEnchant = s.windowIsEnchant(windowId);
 		std::vector<std::vector<uint8_t>> convertedSlots;
 		convertedSlots.reserve(static_cast<std::size_t>(count));
 		for (int16_t i = 0; i < count; i++)
@@ -3342,10 +3335,10 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		const int16_t value = c.i16();
 		if (!c.ok)
 			return;
-		const auto wit = s.openWindows.find(windowId);
-		if (wit != s.openWindows.end())
+		Session189::WindowKind189 wkind{};
+		if (s.getWindow(windowId, wkind))
 		{
-			if (wit->second == Session189::WindowKind189::Furnace)
+			if (wkind == Session189::WindowKind189::Furnace)
 			{
 				// 1.8 furnace: 0=burnTime, 1=maxBurn, 2=cookTime, 3=totalCook
 				// Native 1.2.5 furnace: 0=cookTime, 1=burnTime, 2=currentItemBurnTime
@@ -3354,7 +3347,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 				else if (property == 2) property = 0;
 				else return;
 			}
-			else if (wit->second == Session189::WindowKind189::Enchantment &&
+			else if (wkind == Session189::WindowKind189::Enchantment &&
 			         property > 2)
 			{
 				return; // drop 1.8 enchant seed / hint properties
