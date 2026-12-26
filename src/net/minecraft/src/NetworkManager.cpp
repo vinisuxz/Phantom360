@@ -741,6 +741,14 @@ void NetworkManager::processReadPackets()
 	constexpr int_t MAX_SEND_QUEUE_BYTES = 0x100000;
 	constexpr int_t MAX_PACKETS_PER_TICK = 1000;
 	#endif
+	#ifdef X360_PLATFORM
+	// A login/respawn flood carries ~170 columns. Importing them all inside one
+	// tick spikes the heap and stalls the tick (crashes right after world
+	// switches). Spread the imports over ticks like the 3DS/PS2 ports do.
+	constexpr int_t X360_CHUNKS_PER_TICK = 6;
+	constexpr long_t X360_CHUNK_BUDGET_NS = 12LL * 1000LL * 1000LL;
+	const long_t x360DispatchStartNs = System::nanoTime();
+	#endif
 
 	bool sendQueueOverflow;
 	{
@@ -860,6 +868,13 @@ void NetworkManager::processReadPackets()
 #else
 			if (readPackets.empty())
 				break;
+#ifdef X360_PLATFORM
+			if (readPackets.front() != nullptr && readPackets.front()->getPacketId() == 51 &&
+			    chunkImportsThisTick > 0 &&
+			    (chunkImportsThisTick >= X360_CHUNKS_PER_TICK ||
+			     System::nanoTime() - x360DispatchStartNs >= X360_CHUNK_BUDGET_NS))
+				break;
+#endif
 			packet = std::move(readPackets.front());
 			readPackets.pop_front();
 #endif
@@ -883,7 +898,7 @@ void NetworkManager::processReadPackets()
 			}
 #endif
 		}
-#if defined(CTR_PLATFORM)
+#if defined(CTR_PLATFORM) || defined(X360_PLATFORM)
 		if (packet != nullptr && packet->getPacketId() == 51)
 			++chunkImportsThisTick;
 #endif

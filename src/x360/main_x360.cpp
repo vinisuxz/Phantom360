@@ -193,7 +193,8 @@ static void watchdog()
 		}
 		if (FILE* f = std::fopen("game:last_state.txt", "wb"))
 		{
-			std::fprintf(f, "heapKB=%ld mv=%u ", heapKB, mvRate);
+			std::fprintf(f, "heapKB=%ld mv=%u chunk=%d,%d op=%d ", heapKB, mvRate, x360perf::g_chunkX.load(),
+			             x360perf::g_chunkZ.load(), x360perf::g_chunkOp.load());
 			std::fprintf(f, "beat=%u stage=%s sockRead=%s sockWrite=%s lastS2C=0x%02x lastC2S=0x%02x proc=%d\n",
 			             x360perf::g_beat.load(), x360perf::g_stage.load(), x360perf::g_sockRead.load(),
 			             x360perf::g_sockWrite.load(), static_cast<unsigned>(x360perf::g_pktIn.load()),

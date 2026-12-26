@@ -1,5 +1,8 @@
 #include "platform/Log.h"
 #include "NetClientHandler.h"
+#ifdef X360_PLATFORM
+#include "x360/render/X360Perf.h"
+#endif
 #include "java/Arithmetic.h"
 #include <algorithm>
 #include <iostream>
@@ -681,6 +684,11 @@ void NetClientHandler::handlePreChunk(Packet50PreChunk* packet)
             MC_LOG_INFO("chunk", "pre %d,%d %s\n", static_cast<int>(packet->xPosition), static_cast<int>(packet->yPosition), packet->mode ? "load" : "UNLOAD");
         }
     }
+#ifdef X360_PLATFORM
+    x360perf::g_chunkX.store(static_cast<int>(packet->xPosition), std::memory_order_relaxed);
+    x360perf::g_chunkZ.store(static_cast<int>(packet->yPosition), std::memory_order_relaxed);
+    x360perf::g_chunkOp.store(packet->mode ? 1 : 0, std::memory_order_relaxed);
+#endif
     if (packet->mode)
         preChunkLoadCount++;
     else
@@ -742,6 +750,11 @@ void NetClientHandler::handleMultiBlockChange(Packet52MultiBlockChange* packet)
 void NetClientHandler::handleMapChunk(Packet51MapChunk* packet)
 {
     mapChunkCount++;
+#ifdef X360_PLATFORM
+    x360perf::g_chunkX.store(static_cast<int>(packet->xCh), std::memory_order_relaxed);
+    x360perf::g_chunkZ.store(static_cast<int>(packet->zCh), std::memory_order_relaxed);
+    x360perf::g_chunkOp.store(2, std::memory_order_relaxed);
+#endif
     {
         static int mapLogs = 0;
         if (mapLogs < 400)
