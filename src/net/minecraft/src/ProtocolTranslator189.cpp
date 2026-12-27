@@ -952,6 +952,21 @@ bool convertChunkSections(uint16_t bitmask, const uint8_t *data, std::size_t len
 				const protocol::MappedBlock mb = protocol::mapPreFlatteningBlock(srcId, srcMeta);
 				dstId = mb.id;
 				dstMeta = mb.meta;
+				// Diagnostic: blocks whose collision the client loses or changes
+				// (vanish into air, or carpet -> snow layer) cause server setbacks.
+				if ((mb.id == 0 && srcId != 0) || srcId == 171)
+				{
+					static bool seenBlock[4096];
+					static int blockLogs = 0;
+					if (!seenBlock[v & 0xFFF] && blockLogs < 40)
+					{
+						seenBlock[v & 0xFFF] = true;
+						++blockLogs;
+						MC_LOG_INFO("map", "src block %u:%u -> native %u:%u\n", static_cast<unsigned>(srcId),
+						            static_cast<unsigned>(srcMeta), static_cast<unsigned>(mb.id),
+						            static_cast<unsigned>(mb.meta));
+					}
+				}
 			}
 			raw.u8(static_cast<uint8_t>(dstId & 0xFF));
 			if (dstId > 255)
