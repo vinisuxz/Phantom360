@@ -393,6 +393,14 @@ void WorldClient::doPreChunk(int_t chunkX, int_t chunkZ, bool load)
 		// on re-entry. A stale stash entry would shadow that fresh copy.
 		forgetStashedChunk(chunkX, chunkZ);
 #endif
+#ifdef X360_PLATFORM
+		// After a world switch the server unloads the whole ring of the OLD world
+		// (about 270 columns). Those columns do not exist in this world, so the
+		// unload is a no-op -- skip it instead of queueing renderer rebuilds for
+		// every empty column (that storm precedes every post-switch crash).
+		if (!clientChunkProvider->hasChunk(chunkX, chunkZ))
+			return;
+#endif
 		clientChunkProvider->unloadChunk(chunkX, chunkZ);
 		markBlocksDirty(JavaArithmetic::intMul(chunkX, 16), 0, JavaArithmetic::intMul(chunkZ, 16), JavaArithmetic::intAdd(JavaArithmetic::intMul(chunkX, 16), 15), WorldHeight::HEIGHT, JavaArithmetic::intAdd(JavaArithmetic::intMul(chunkZ, 16), 15));
 	}

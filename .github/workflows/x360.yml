@@ -148,6 +148,16 @@ jobs:
           path: build/x360-bringup/oc_game_probe.xex
           if-no-files-found: warn
 
+      # Symbols for the game so a crash backtrace (addresses in oc_game_probe.log) can be resolved.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: oc_game-symbols
+          path: |
+            build/x360-bringup/*.elf
+            build/x360-bringup/*.map
+          if-no-files-found: ignore
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
