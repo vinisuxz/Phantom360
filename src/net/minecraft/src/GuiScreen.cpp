@@ -37,6 +37,9 @@
 class Minecraft;
 #include "Minecraft.h"
 #include "legacy/LegacySelectionCursor.h"
+#if PLATFORM_X360
+bool x360CursorUsed(); // InputBackend_X360.cpp
+#endif
 
 namespace
 {
@@ -119,6 +122,10 @@ bool menuCursorSuppressed(Minecraft *mc, const GuiScreen *screen = nullptr)
 	(void)mc;
 	(void)target;
 	return !platformMenuCursorVisible() || !platformMenuPointerActive();
+#elif PLATFORM_X360
+	(void)mc;
+	(void)target;
+	return !x360CursorUsed();
 #else
 	(void)mc;
 	(void)target;

@@ -550,7 +550,14 @@ bool init()
 	}
 	std::uint32_t width = 0;
 	std::uint32_t height = 0;
-	status = xsdk_present_open(XSDK_DISPLAY_720P, kBuffers, 1, &width, &height);
+	// Swap interval 0 = present without waiting for vblank (frame rate above 60 Hz, may tear).
+	// If the SDK refuses it, fall back to interval 1 (locked to the display).
+	status = xsdk_present_open(XSDK_DISPLAY_720P, kBuffers, 0, &width, &height);
+	if (!NT_SUCCESS(status))
+	{
+		xsdk_log_write("x360 render: swap interval 0 refused (0x%08X), using 1", (unsigned)status);
+		status = xsdk_present_open(XSDK_DISPLAY_720P, kBuffers, 1, &width, &height);
+	}
 	if (!NT_SUCCESS(status))
 	{
 		xsdk_log_write("x360 render: xsdk_present_open failed: 0x%08X", (unsigned)status);
