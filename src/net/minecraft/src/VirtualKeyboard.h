@@ -78,7 +78,7 @@ private:
 	float_t        panelY = 0.0f;
 	int            lastMoveMs = 0;
 	bool           panelPositionInitialized = false;
-#if defined(PS2_PLATFORM)
+#if defined(PS2_PLATFORM) || defined(X360_PLATFORM)
 	// A real USB keyboard is typing into this field: the panel is not drawn
 	// and the pad stops feeding characters until a pad press asks for the
 	// panel back (enter and close keep working throughout). See tick().

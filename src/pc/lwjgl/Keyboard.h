@@ -21,6 +21,10 @@ namespace detail
 //   PSP — pad state input mapping.
 void pushKey(int lwjglKey, bool down);
 void pushChar(int character);
+#if defined(X360_PLATFORM)
+// One event that carries both the key and the typed character (USB keyboard).
+void pushKeyChar(int lwjglKey, int character, bool down);
+#endif
 #else
 // GLFW is callback-driven: the bridge in pc/lwjgl/GlfwEvents.cpp feeds these
 // from the key/char callbacks instead of a polled event structure. The

@@ -19,6 +19,9 @@ constexpr int kHeight = 720;
 bool g_created = false;
 }
 
+void x360PollUsbMouse(); // InputBackend_X360.cpp
+void x360PollUsbKeyboard(); // InputBackend_X360.cpp
+
 namespace lwjgl
 {
 namespace Display
@@ -56,6 +59,8 @@ void swapBuffers()
 void update(bool doProcessMessages)
 {
 	swapBuffers();
+	x360PollUsbMouse();
+	x360PollUsbKeyboard();
 	if (doProcessMessages)
 		processMessages();
 }

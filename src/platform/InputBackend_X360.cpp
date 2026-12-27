@@ -7,6 +7,7 @@
 // platformPollGamepad() is called once per game tick by Minecraft.cpp.
 #include "platform/Input.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 
@@ -454,7 +455,6 @@ bool g_crosshairTargetsBlock = false;
 void platformSetCrosshairTargetsBlock(bool targetsBlock) { g_crosshairTargetsBlock = targetsBlock; }
 bool platformCrosshairTargetsBlock() { return g_crosshairTargetsBlock; }
 
-bool platformUsbKeyboardTypingRecently(int) { return false; }
 
 const PlatformKeyboardHints& platformKeyboardHints()
 {
@@ -571,5 +571,240 @@ void x360PollUsbMouse()
             lwjgl::Mouse::detail::pushButton(i, false, s_cursorX, s_cursorY);
             baixo[i] = false;
         }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Teclado USB, lido pelo plugin mouse360.xex (mesma ideia do mouse)
+// ---------------------------------------------------------------------------
+namespace
+{
+// Tem que ser igual a struct do plugin.
+struct Teclado360
+{
+    std::uint32_t magica1, magica2;
+    volatile std::uint32_t versao, conectado, escrita;
+    volatile std::uint16_t fila[64];
+};
+
+const Teclado360 *procurarTeclado360()
+{
+    for (std::uint32_t a = 0x91440000u; a < 0x91480000u; a += 16)
+    {
+        if ((a & 0xFFFu) == 0 && !MmIsAddressValid(reinterpret_cast<const void *>(a)))
+        {
+            a += 0x1000 - 16;
+            continue;
+        }
+        const Teclado360 *k = reinterpret_cast<const Teclado360 *>(a);
+        if (k->magica1 == 0x4B455942u && k->magica2 == 0x33363021u && k->versao == 1)
+            return k;
+    }
+    return nullptr;
+}
+
+// Uso HID (pagina 7) -> codigo de tecla do LWJGL 1 (o mesmo do enum Keyboard::Key).
+int hidParaLwjgl(int u)
+{
+    static const std::uint8_t letras[26] = {30, 48, 46, 32, 18, 33, 34, 35, 23, 36, 37, 38, 50,
+                                            49, 24, 25, 16, 19, 31, 20, 22, 47, 17, 45, 21, 44};
+    if (u >= 0x04 && u <= 0x1D) return letras[u - 0x04];
+    if (u >= 0x1E && u <= 0x26) return 2 + (u - 0x1E);   // 1..9
+    if (u == 0x27) return 11;                            // 0
+    if (u >= 0x3A && u <= 0x43) return 59 + (u - 0x3A);  // F1..F10
+    switch (u)
+    {
+    case 0x28: return 28;  // Enter
+    case 0x29: return 1;   // Esc
+    case 0x2A: return 14;  // Backspace
+    case 0x2B: return 15;  // Tab
+    case 0x2C: return 57;  // Espaco
+    case 0x2D: return 12;  // -
+    case 0x2E: return 13;  // =
+    case 0x2F: return 26;  // [
+    case 0x30: return 27;  // ]
+    case 0x31: return 43;  // barra invertida
+    case 0x33: return 39;  // ;
+    case 0x34: return 40;  // '
+    case 0x35: return 41;  // `
+    case 0x36: return 51;  // ,
+    case 0x37: return 52;  // .
+    case 0x38: return 53;  // /
+    case 0x39: return 58;  // CapsLock
+    case 0x44: return 87;  // F11
+    case 0x45: return 88;  // F12
+    case 0x46: return 183; // PrintScreen
+    case 0x47: return 70;  // ScrollLock
+    case 0x48: return 197; // Pause
+    case 0x49: return 210; // Insert
+    case 0x4A: return 199; // Home
+    case 0x4B: return 201; // PageUp
+    case 0x4C: return 211; // Delete
+    case 0x4D: return 207; // End
+    case 0x4E: return 209; // PageDown
+    case 0x4F: return 205; // Direita
+    case 0x50: return 203; // Esquerda
+    case 0x51: return 208; // Baixo
+    case 0x52: return 200; // Cima
+    case 0x53: return 69;  // NumLock
+    case 0x54: return 181; // KP /
+    case 0x55: return 55;  // KP *
+    case 0x56: return 74;  // KP -
+    case 0x57: return 78;  // KP +
+    case 0x58: return 156; // KP Enter
+    case 0x59: return 79;  // KP 1
+    case 0x5A: return 80;
+    case 0x5B: return 81;
+    case 0x5C: return 75;
+    case 0x5D: return 76;
+    case 0x5E: return 77;
+    case 0x5F: return 71;
+    case 0x60: return 72;
+    case 0x61: return 73;  // KP 9
+    case 0x62: return 82;  // KP 0
+    case 0x63: return 83;  // KP .
+    case 0xE0: return 29;  // Ctrl esq.
+    case 0xE1: return 42;  // Shift esq.
+    case 0xE2: return 56;  // Alt esq.
+    case 0xE3: return 219; // Win esq.
+    case 0xE4: return 157; // Ctrl dir.
+    case 0xE5: return 54;  // Shift dir.
+    case 0xE6: return 184; // Alt dir.
+    case 0xE7: return 220; // Win dir.
+    default: return 0;
+    }
+}
+
+// Caractere digitado (layout americano). 0 = tecla sem caractere.
+int hidParaChar(int u, bool shift, bool caps)
+{
+    if (u >= 0x04 && u <= 0x1D)
+    {
+        const char c = static_cast<char>('a' + (u - 0x04));
+        return (shift != caps) ? (c - 'a' + 'A') : c;
+    }
+    if (u >= 0x1E && u <= 0x27)
+    {
+        static const char normal[] = "1234567890";
+        static const char shifted[] = "!@#$%^&*()";
+        return (shift ? shifted : normal)[u - 0x1E];
+    }
+    static const struct { int uso; char n, s; } tab[] = {
+        {0x2C, ' ', ' '}, {0x2D, '-', '_'}, {0x2E, '=', '+'}, {0x2F, '[', '{'}, {0x30, ']', '}'},
+        {0x31, '\\', '|'}, {0x33, ';', ':'}, {0x34, '\'', '"'}, {0x35, '`', '~'}, {0x36, ',', '<'},
+        {0x37, '.', '>'}, {0x38, '/', '?'},
+        {0x54, '/', '/'}, {0x55, '*', '*'}, {0x56, '-', '-'}, {0x57, '+', '+'},
+    };
+    for (const auto &e : tab)
+        if (e.uso == u)
+            return shift ? e.s : e.n;
+    if (u >= 0x59 && u <= 0x62) // teclado numerico
+        return "1234567890"[u == 0x62 ? 9 : u - 0x59];
+    return 0;
+}
+
+std::int64_t agoraMs()
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+               std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+std::int64_t s_ultimaDigitacaoMs = -100000;
+bool s_tecladoConectado = false;
+} // namespace
+
+bool x360KeyboardConnected() { return s_tecladoConectado; }
+
+bool platformUsbKeyboardTypingRecently(int windowMs)
+{
+    return s_tecladoConectado && agoraMs() - s_ultimaDigitacaoMs <= windowMs;
+}
+
+// Chamado uma vez por quadro por Display_x360.cpp.
+void x360PollUsbKeyboard()
+{
+    static const Teclado360 *k = nullptr;
+    static int espera = 0;
+    static std::uint32_t lido = 0;
+    static bool shift = false, ctrl = false, caps = false;
+    static bool apertada[256] = {};
+    static int segurando = -1; // uso HID da tecla que repete
+    static std::int64_t proxRepeticao = 0;
+
+    if (k == nullptr)
+    {
+        if (espera-- > 0)
+            return;
+        espera = 120;
+        k = procurarTeclado360();
+        if (k == nullptr)
+            return;
+        lido = k->escrita;
+        xsdk_log_write("x360 input: plugin teclado encontrado");
+    }
+
+    s_tecladoConectado = k->conectado != 0;
+
+    const std::uint32_t w = k->escrita;
+    __sync_synchronize();
+    if (w - lido > 64)
+        lido = w - 64; // perdeu eventos: pula para os mais novos
+    while (lido != w)
+    {
+        const std::uint16_t ev = k->fila[lido & 63];
+        ++lido;
+        const int uso = ev & 0xFF;
+        const bool desceu = (ev >> 8) & 1;
+        if (uso == 0)
+        {
+            // teclado removido: solta tudo
+            for (int c = 0; c < 256; ++c)
+                if (apertada[c])
+                {
+                    lwjgl::Keyboard::detail::pushKey(c, false);
+                    apertada[c] = false;
+                }
+            shift = ctrl = false;
+            segurando = -1;
+            continue;
+        }
+        const int code = hidParaLwjgl(uso);
+        if (code == 0 || code >= 256)
+            continue;
+        if (uso == 0xE1 || uso == 0xE5)
+            shift = desceu;
+        if (uso == 0xE0 || uso == 0xE4)
+            ctrl = desceu;
+        if (uso == 0x39 && desceu)
+            caps = !caps;
+        if (desceu)
+        {
+            const int ch = ctrl ? 0 : hidParaChar(uso, shift, caps);
+            lwjgl::Keyboard::detail::pushKeyChar(code, ch, true);
+            apertada[code] = true;
+            s_ultimaDigitacaoMs = agoraMs();
+            if (ch != 0 || uso == 0x2A || uso == 0x4C || (uso >= 0x4F && uso <= 0x52))
+            {
+                segurando = uso;
+                proxRepeticao = agoraMs() + 400;
+            }
+        }
+        else
+        {
+            lwjgl::Keyboard::detail::pushKeyChar(code, 0, false);
+            apertada[code] = false;
+            if (segurando == uso)
+                segurando = -1;
+        }
+    }
+
+    // Repeticao de tecla (so quando a tela pede, como o LWJGL faz).
+    if (segurando >= 0 && lwjgl::Keyboard::areRepeatEventsEnabled() && agoraMs() >= proxRepeticao)
+    {
+        proxRepeticao = agoraMs() + 35;
+        const int code = hidParaLwjgl(segurando);
+        const int ch = ctrl ? 0 : hidParaChar(segurando, shift, caps);
+        lwjgl::Keyboard::detail::pushKeyChar(code, ch, true);
+        s_ultimaDigitacaoMs = agoraMs();
     }
 }

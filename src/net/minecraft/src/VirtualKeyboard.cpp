@@ -71,7 +71,7 @@ void VirtualKeyboard::notifyFocus(GuiTextField* field, bool focused)
 		}
 		lastHeld = platformTextInputSnapshot(platformMenuPad()).held;
 		nextRepeatMs = nowMs() + 250;
-#if defined(PS2_PLATFORM)
+#if defined(PS2_PLATFORM) || defined(X360_PLATFORM)
 		// Typing on a real USB keyboard just before the field took focus means
 		// the player wants to type on it: start with the panel out of the way
 		// (tick() brings it back on the first pad press).
@@ -88,7 +88,7 @@ void VirtualKeyboard::notifyFocus(GuiTextField* field, bool focused)
 	else if (focusedField == field)
 	{
 		focusedField = nullptr;
-#if defined(PS2_PLATFORM)
+#if defined(PS2_PLATFORM) || defined(X360_PLATFORM)
 		usbKeyboardHidesPanel = false;
 #endif
 #if defined(CTR_PLATFORM)
@@ -164,7 +164,7 @@ void VirtualKeyboard::tick()
 	pressed = pad.pressed;
 	lastHeld = held;
 
-#if defined(PS2_PLATFORM)
+#if defined(PS2_PLATFORM) || defined(X360_PLATFORM)
 	// A real USB keyboard is typing into this field (see notifyFocus): the
 	// panel is not drawn and the pad stops feeding it characters, but enter
 	// (submit) and close (unfocus) stay live -- the pad must always be able
@@ -316,9 +316,13 @@ void VirtualKeyboard::tick()
 	// Select: space.
 	if (pressed & keySpace)
 		lwjgl::Keyboard::detail::pushChar((int)' ');
-	// Triangle: toggle shift (caps).
+	// Triangle: toggle shift (caps). On Xbox 360 shift follows RT while it is held.
+#if defined(X360_PLATFORM)
+	shift = (held & keyShift) != 0;
+#else
 	if (pressed & keyShift)
 		shift = !shift;
+#endif
 	// Start: Enter (submits chat / confirms the field).
 	if (pressed & keyEnter)
 	{
@@ -437,7 +441,7 @@ void VirtualKeyboard::render(FontRenderer* font, int_t screenWidth, int_t screen
 		screenHeight = 240;
 	}
 #endif
-#if defined(PS2_PLATFORM)
+#if defined(PS2_PLATFORM) || defined(X360_PLATFORM)
 	// A real USB keyboard is doing the typing: no panel (see tick()).
 	if (usbKeyboardHidesPanel)
 		return;

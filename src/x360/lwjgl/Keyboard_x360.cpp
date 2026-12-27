@@ -50,6 +50,13 @@ void pushChar(int character)
 	s_queue.push({KEY_NONE, character, true});
 }
 
+void pushKeyChar(int lwjglKey, int character, bool down)
+{
+	if (lwjglKey >= 0 && lwjglKey < 256)
+		s_keyState[lwjglKey] = down;
+	s_queue.push({lwjglKey, down ? character : 0, down});
+}
+
 } // namespace detail
 
 // ---------------------------------------------------------------------------
