@@ -138,33 +138,45 @@ static void rawStatusPing(const char* host, const char* sniHost)
 
 // Keeps the previous session's debug.log (the console may restart the game after a crash,
 // and the next start would truncate it).
+static bool copyFile(const char* from, const char* to)
+{
+	FILE* in = std::fopen(from, "rb");
+	if (!in)
+		return false;
+	FILE* out = std::fopen(to, "wb");
+	if (!out)
+	{
+		std::fclose(in);
+		return false;
+	}
+	char buf[4096];
+	size_t n;
+	while ((n = std::fread(buf, 1, sizeof(buf), in)) > 0)
+		std::fwrite(buf, 1, n, out);
+	std::fclose(out);
+	std::fclose(in);
+	return true;
+}
+
+// Keeps the last 5 sessions (debug_h1.log = newest ... debug_h5.log) plus their last_state,
+// so repeated automatic restarts after a crash never overwrite the crashed session.
+// debug_prev.log / last_state_prev.txt are still written (copy of the newest).
 static void keepPreviousLog()
 {
-	if (FILE* st = std::fopen("game:last_state.txt", "rb"))
+	char a[64], b[64];
+	for (int i = 5; i >= 2; --i)
 	{
-		if (FILE* so = std::fopen("game:last_state_prev.txt", "wb"))
-		{
-			char b[512];
-			size_t n;
-			while ((n = std::fread(b, 1, sizeof(b), st)) > 0)
-				std::fwrite(b, 1, n, so);
-			std::fclose(so);
-		}
-		std::fclose(st);
+		std::snprintf(a, sizeof(a), "game:debug_h%d.log", i - 1);
+		std::snprintf(b, sizeof(b), "game:debug_h%d.log", i);
+		copyFile(a, b);
+		std::snprintf(a, sizeof(a), "game:state_h%d.txt", i - 1);
+		std::snprintf(b, sizeof(b), "game:state_h%d.txt", i);
+		copyFile(a, b);
 	}
-	FILE* in = std::fopen("game:debug.log", "rb");
-	if (!in)
-		return;
-	FILE* out = std::fopen("game:debug_prev.log", "wb");
-	if (out)
-	{
-		char buf[4096];
-		size_t n;
-		while ((n = std::fread(buf, 1, sizeof(buf), in)) > 0)
-			std::fwrite(buf, 1, n, out);
-		std::fclose(out);
-	}
-	std::fclose(in);
+	copyFile("game:debug.log", "game:debug_h1.log");
+	copyFile("game:last_state.txt", "game:state_h1.txt");
+	copyFile("game:last_state.txt", "game:last_state_prev.txt");
+	copyFile("game:debug.log", "game:debug_prev.log");
 }
 
 static void watchdog()
