@@ -921,6 +921,37 @@ void NetClientHandler::handleMapChunk(Packet51MapChunk* packet)
         chunk->resetRelightChecks();
 }
 
+#ifdef X360_PLATFORM
+// A server-confirmed block can appear a tick "late" under a falling/jumping player (the server
+// judged the placement with the player's previous position). The player's box then overlaps
+// the top of the new block and the client physics let it sink through, so the server pulls it
+// back. If the overlap is shallow and the player is above the block, lift it onto the block.
+static void liftPlayerOntoNewBlock(Minecraft* mc, World* world, int_t x, int_t y, int_t z, int_t blockId)
+{
+    if (mc == nullptr || world == nullptr || mc->thePlayer == nullptr || blockId <= 0)
+        return;
+    Block* block = Block::blocksList[blockId];
+    if (block == nullptr || !block->isOpaqueCube())
+        return;
+    EntityPlayerSP* p = mc->thePlayer;
+    if (p->boundingBox == nullptr || p->worldObj != world)
+        return;
+    const double top = static_cast<double>(y) + 1.0;
+    const double minY = p->boundingBox->minY;
+    if (p->boundingBox->maxX <= x || p->boundingBox->minX >= x + 1.0 ||
+        p->boundingBox->maxZ <= z || p->boundingBox->minZ >= z + 1.0)
+        return;
+    const double depth = top - minY;
+    if (depth > 0.0 && depth <= 0.6)
+    {
+        p->setPosition(p->posX, p->posY + depth + 0.002, p->posZ);
+        if (p->motionY < 0.0)
+            p->motionY = 0.0;
+        p->onGround = true;
+    }
+}
+#endif
+
 void NetClientHandler::handleBlockChange(Packet53BlockChange* packet)
 {
 #if PLATFORM_MP_DEFERRED_CHUNKS
@@ -950,6 +981,9 @@ void NetClientHandler::handleBlockChange(Packet53BlockChange* packet)
         packet->type,
         packet->metadata
     );
+#ifdef X360_PLATFORM
+    liftPlayerOntoNewBlock(mc, worldClient, packet->xPosition, packet->yPosition, packet->zPosition, packet->type);
+#endif
 }
 
 void NetClientHandler::handleKickDisconnect(Packet255KickDisconnect* packet)
