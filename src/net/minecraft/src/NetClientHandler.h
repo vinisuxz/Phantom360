@@ -98,6 +98,7 @@ class GuiPlayerInfo;
 #include "NetHandler.h"
 #include "ProtocolVersion.h"
 
+class WorldType;
 class NetClientHandler : public NetHandler
 {
 public:
@@ -257,6 +258,18 @@ private:
     int loginProtocolVersion = ProtocolVersions::kNativeVersion;
     Minecraft* mc;
     WorldClient* worldClient = nullptr;
+#ifdef X360_PLATFORM
+    // BungeeCord-style server switch sends Login(dummy dim) + Respawn(real dim) on a live
+    // session. Building a whole WorldClient (+ renderer reload) for the dummy login doubled
+    // the work and was followed by crashes, so the world creation is deferred to the Respawn.
+    bool pendingLogin = false;
+    int pendingLoginTicks = 0;
+    int_t pendingLoginDim = 0;
+    int_t pendingLoginMode = 0;
+    byte_t pendingLoginDifficulty = 0;
+    WorldType* pendingLoginTerrain = nullptr;
+    void createWorldForLogin();
+#endif
     bool terrainDownloaded;      // field_1210_g - true cuando se ha descargado el terreno inicial
     MapStorage* mapStorage;      // field_28118_b
     Random rand;

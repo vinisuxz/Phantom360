@@ -192,6 +192,10 @@ void NetClientHandler::processReadPackets()
     if (!disconnected)
     {
         netManager->processReadPackets();
+#ifdef X360_PLATFORM
+        if (pendingLogin && ++pendingLoginTicks > 30)
+            createWorldForLogin(); // no Respawn followed the Login: it was a real world change
+#endif
 #if PLATFORM_PS2 && PLATFORM_MP_DEFERRED_CHUNKS
         // Packet51 bursts can move dozens of compressed columns into the deferred
         // cache in one dispatch. Trim once for the whole batch instead of doing a
@@ -225,6 +229,21 @@ void NetClientHandler::handleLogin(Packet1Login* packet)
     mc->statFileWriter->readStat(StatList::joinMultiplayerStat, 1);
     
     WorldType::initialize();
+#ifdef X360_PLATFORM
+    if (worldClient != nullptr && mc->thePlayer != nullptr)
+    {
+        pendingLogin = true;
+        pendingLoginTicks = 0;
+        pendingLoginDim = packet->dimension;
+        pendingLoginMode = packet->serverMode;
+        pendingLoginDifficulty = packet->difficultySetting;
+        pendingLoginTerrain = packet->terrainType != nullptr ? packet->terrainType : WorldType::DEFAULT;
+        mc->thePlayer->entityId = packet->protocolVersion;
+        currentServerMaxPlayers = static_cast<int_t>(static_cast<unsigned char>(packet->maxPlayers));
+        static_cast<PlayerControllerMP *>(mc->playerController)->setCreative(packet->serverMode == 1);
+        return;
+    }
+#endif
     WorldSettings settings(0LL, packet->serverMode, false, false, packet->terrainType != nullptr ? packet->terrainType : WorldType::DEFAULT);
     worldClient = new WorldClient(this, settings, packet->dimension, packet->difficultySetting);
     worldClient->multiplayerWorld = true;
@@ -236,6 +255,20 @@ void NetClientHandler::handleLogin(Packet1Login* packet)
     currentServerMaxPlayers = static_cast<int_t>(static_cast<unsigned char>(packet->maxPlayers));
     static_cast<PlayerControllerMP *>(mc->playerController)->setCreative(packet->serverMode == 1);
 }
+
+#ifdef X360_PLATFORM
+void NetClientHandler::createWorldForLogin()
+{
+    pendingLogin = false;
+    terrainDownloaded = false;
+    WorldSettings settings(0LL, pendingLoginMode, false, false, pendingLoginTerrain);
+    worldClient = new WorldClient(this, settings, pendingLoginDim, pendingLoginDifficulty);
+    worldClient->multiplayerWorld = true;
+    mc->changeWorld1(worldClient);
+    mc->thePlayer->dimension = pendingLoginDim;
+    mc->displayGuiScreen(new GuiDownloadTerrain(this));
+}
+#endif
 
 void NetClientHandler::handlePickupSpawn(Packet21PickupSpawn* packet)
 {
@@ -1385,7 +1418,13 @@ void NetClientHandler::handleRespawn(Packet9Respawn* packet)
     if (packet == nullptr || mc == nullptr || mc->thePlayer == nullptr)
         return;
 
-    if (packet->respawnDimension != mc->thePlayer->dimension)
+#ifdef X360_PLATFORM
+    const bool forceNewWorld = pendingLogin;
+    pendingLogin = false;
+#else
+    const bool forceNewWorld = false;
+#endif
+    if (forceNewWorld || packet->respawnDimension != mc->thePlayer->dimension)
     {
         terrainDownloaded = false;
 
