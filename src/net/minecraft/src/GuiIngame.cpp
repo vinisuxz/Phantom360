@@ -14,6 +14,9 @@
 #include "java/String.h"
 #include "java/Arithmetic.h"
 #include "ScaledResolution.h"
+#ifdef X360_PLATFORM
+#include "ServerExtras.h"
+#endif
 #include "EntityRenderer.h"
 #include "OpenGlHelper.h"
 #include "EntityPlayerSP.h"
@@ -1548,6 +1551,41 @@ void GuiIngame::renderGameOverlay(float_t partialTick, bool showDebug, int_t mou
 			renderPopMatrix();
 		}
 	}
+
+#ifdef X360_PLATFORM
+	{
+		// 1.8 sidebar scoreboard (right edge, vertically centred like vanilla).
+		std::string sbTitle;
+		std::vector<ServerExtras::SidebarLine> sbLines;
+		if (ServerExtras::sidebar(sbTitle, sbLines) && !sbLines.empty())
+		{
+			int_t widest = fr->getStringWidth(sbTitle);
+			for (const auto& line : sbLines)
+			{
+				const std::string num = std::to_string(line.score);
+				const int_t w = fr->getStringWidth(line.text) + 6 + fr->getStringWidth(num);
+				if (w > widest)
+					widest = w;
+			}
+			const int_t rowH = 9;
+			const int_t total = static_cast<int_t>(sbLines.size()) * rowH;
+			const int_t right = sw - 3;
+			const int_t left = right - widest - 4;
+			int_t top = sh / 2 + total / 3 - total;
+			drawRect(left - 2, top - rowH - 1, right + 2, top - 1, 0x60000000);
+			drawRect(left - 2, top - 1, right + 2, top + total, 0x50000000);
+			fr->drawString(sbTitle, left + (widest + 4 - fr->getStringWidth(sbTitle)) / 2, top - rowH, 0xffffff);
+			int_t y = top;
+			for (const auto& line : sbLines)
+			{
+				const std::string num = std::to_string(line.score);
+				fr->drawString(line.text, left, y, 0xffffff);
+				fr->drawString(num, right - fr->getStringWidth(num), y, 0xff5555);
+				y += rowH;
+			}
+		}
+	}
+#endif
 
 	int_t chatLines = 10;
 	bool chatOpen = false;

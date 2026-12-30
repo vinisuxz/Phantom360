@@ -8,6 +8,7 @@
 #include "MathHelper.h"
 #include "platform/PlatformTuning.h"
 #include "World.h"
+#include "ServerExtras.h"
 
 EntityOtherPlayerMP::EntityOtherPlayerMP(World *world, jstring s)
 	: EntityPlayer(world)
@@ -20,7 +21,11 @@ EntityOtherPlayerMP::EntityOtherPlayerMP(World *world, jstring s)
 	stepHeight = 0.0f;
 	if (!s.empty())
 	{
-		skinUrl = "http://s3.amazonaws.com/MinecraftSkins/" + s + ".png";
+		// 1.8 servers hand out the skin URL in the tab-list "textures" property; the old
+		// s3.amazonaws.com/MinecraftSkins host no longer exists.
+		const std::string tabListSkin = ServerExtras::skinUrlFor(s);
+		skinUrl = !tabListSkin.empty() ? tabListSkin
+		                               : "http://s3.amazonaws.com/MinecraftSkins/" + s + ".png";
 	}
 	noClip = true;
 	field_22062_y = 0.25f;

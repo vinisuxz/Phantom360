@@ -118,7 +118,7 @@ void RenderLiving::doRenderLiving(EntityLiving* entityliving, double d, double d
                     loadTexture("%blur%/misc/glint.png");
                     renderEnable(RenderCapability::Blend);
                     renderColor4f(0.5f, 0.5f, 0.5f, 1.0f);
-                    renderDepthFunc(RenderCompare::Equal);
+                    renderDepthFunc(RenderCompare::LessEqual);
                     renderDepthMask(false);
 
                     for (int glintPass = 0; glintPass < 2; ++glintPass) {

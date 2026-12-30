@@ -4,6 +4,7 @@
 // 0x35 size) are already correct here.
 
 #include "ProtocolTranslator189.h"
+#include "ServerExtras.h"
 #ifdef X360_PLATFORM
 #include "x360/render/X360Perf.h"
 #endif
@@ -2260,6 +2261,7 @@ void translateClientbound(Session189 &s, uint32_t id189,
 	}
 	case kJoinGame:
 	{
+		ServerExtras::resetScoreboard();
 		// Protocol 47: Entity ID is a plain Int, NOT a VarInt (the wiki's
 		// field table spells out Int / Byte / Byte / Unsigned Byte /
 		// Unsigned Byte / String / Boolean). Reading a varint here eats
@@ -3827,6 +3829,116 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		pushNative(out, kNExplosion, w);
 		return;
 	}
+	case kScoreObjective:
+	{
+		const std::string name = c.str189();
+		const uint8_t mode = c.u8();
+		std::string title;
+		if (mode == 0 || mode == 2)
+		{
+			title = c.str189();
+			c.str189(); // type
+		}
+		if (!c.ok)
+			return;
+		auto& st = ServerExtras::state();
+		std::lock_guard<std::mutex> lock(st.mutex);
+		if (mode == 1)
+		{
+			st.objectiveTitle.erase(name);
+			st.scores.erase(name);
+			if (st.sidebarObjective == name)
+				st.sidebarObjective.clear();
+		}
+		else
+		{
+			st.objectiveTitle[name] = title;
+			st.scores[name];
+		}
+		return;
+	}
+	case kScoreUpdate:
+	{
+		const std::string entry = c.str189();
+		const uint8_t action = c.u8();
+		const std::string objective = c.str189();
+		int32_t value = 0;
+		if (action != 1)
+			value = static_cast<int32_t>(c.varint());
+		if (!c.ok)
+			return;
+		auto& st = ServerExtras::state();
+		std::lock_guard<std::mutex> lock(st.mutex);
+		if (action == 1)
+		{
+			const auto it = st.scores.find(objective);
+			if (it != st.scores.end())
+				it->second.erase(entry);
+		}
+		else
+			st.scores[objective][entry] = value;
+		return;
+	}
+	case kScoreDisplay:
+	{
+		const uint8_t position = c.u8();
+		const std::string name = c.str189();
+		if (!c.ok)
+			return;
+		if (position == 1)
+		{
+			auto& st = ServerExtras::state();
+			std::lock_guard<std::mutex> lock(st.mutex);
+			st.sidebarObjective = name;
+		}
+		return;
+	}
+	case kTeams:
+	{
+		const std::string name = c.str189();
+		const uint8_t mode = c.u8();
+		std::string prefix, suffix;
+		if (mode == 0 || mode == 2)
+		{
+			c.str189(); // display name
+			prefix = c.str189();
+			suffix = c.str189();
+			c.u8();      // friendly flags
+			c.str189();  // name tag visibility
+			c.u8();      // colour
+		}
+		std::vector<std::string> players;
+		if (mode == 0 || mode == 3 || mode == 4)
+		{
+			const uint32_t count = c.varint();
+			if (!c.ok || count > 4096)
+				return;
+			for (uint32_t i = 0; i < count && c.ok; i++)
+				players.push_back(c.str189());
+		}
+		if (!c.ok)
+			return;
+		auto& st = ServerExtras::state();
+		std::lock_guard<std::mutex> lock(st.mutex);
+		if (mode == 1)
+		{
+			st.teams.erase(name);
+			return;
+		}
+		ServerExtras::Team& team = st.teams[name];
+		if (mode == 0 || mode == 2)
+		{
+			team.prefix = prefix;
+			team.suffix = suffix;
+		}
+		if (mode == 0 || mode == 3)
+			for (const std::string& p : players)
+				team.players.insert(p);
+		if (mode == 4)
+			for (const std::string& p : players)
+				team.players.erase(p);
+		return;
+	}
 	case kPlayerList:
 	{
 		const uint32_t action = c.varint();
@@ -3846,10 +3958,13 @@ void translateClientbound(Session189 &s, uint32_t id189,
 				const uint32_t properties = c.varint();
 				for (uint32_t p = 0; p < properties && c.ok; p++)
 				{
-					c.str189(); // property name
-					c.str189(); // value
+					const std::string propName = c.str189(); // property name
+					const std::string propValue = c.str189(); // value
 					if (c.u8() != 0)
 						c.str189(); // signature
+					if (c.ok && propName == "textures" && !name.empty())
+						ServerExtras::setSkinUrl(name, ServerExtras::skinUrlFromTexturesJson(
+						                                   ServerExtras::base64Decode(propValue)));
 				}
 				c.varint(); // gamemode
 				const int32_t ping = c.svarint();
