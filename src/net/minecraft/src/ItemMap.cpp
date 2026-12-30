@@ -21,14 +21,16 @@ ItemMap::ItemMap(int i)
 
 MapData* ItemMap::getMapData(int_t id, World* world)
 {
+    // Multiplayer map packets name the map by id: look it up under exactly that key and create
+    // it under that key. Creating it under a fresh unique id (as this did) means the next packet
+    // for the same map never finds it and allocates yet another 16 KB MapData -- the captcha
+    // map sends ~129 packets per update, which ran the console out of memory within seconds.
     const std::string key = "map_" + std::to_string(id);
     MapData *mapdata = dynamic_cast<MapData*>(world->loadItemData(typeid(MapData), key));
     if (mapdata == nullptr)
     {
-        const int_t newId = world->getUniqueDataId("map");
-        const std::string newKey = "map_" + std::to_string(newId);
-        mapdata = new MapData(newKey);
-        world->setItemData(newKey, mapdata);
+        mapdata = new MapData(key);
+        world->setItemData(key, mapdata);
     }
     return mapdata;
 }
