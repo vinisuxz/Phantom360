@@ -1,3 +1,4 @@
+#include "platform/Log.h"
 #include "EntityOtherPlayerMP.h"
 
 #include <cmath>
@@ -26,6 +27,17 @@ EntityOtherPlayerMP::EntityOtherPlayerMP(World *world, jstring s)
 		const std::string tabListSkin = ServerExtras::skinUrlFor(s);
 		skinUrl = !tabListSkin.empty() ? tabListSkin
 		                               : "http://s3.amazonaws.com/MinecraftSkins/" + s + ".png";
+#ifdef X360_PLATFORM
+		{
+			static int skinLogs = 0;
+			if (skinLogs < 24)
+			{
+				++skinLogs;
+				MC_LOG_INFO("skins", "player '%s' skin %s: %s\n", s.c_str(),
+				            tabListSkin.empty() ? "NOT in tab list" : "from tab list", skinUrl.c_str());
+			}
+		}
+#endif
 	}
 	noClip = true;
 	field_22062_y = 0.25f;

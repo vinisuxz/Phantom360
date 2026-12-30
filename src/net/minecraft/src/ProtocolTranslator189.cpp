@@ -2293,6 +2293,13 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		w.u8(128); // world height
 		w.u8(maxPlayers);
 		pushNative(out, kNLogin, w);
+		// New world: the previous world's floating labels do not belong to it.
+		s.holos.clear();
+		{
+			Writer hw;
+			hw.str125("\x01HC0", 119);
+			pushNative(out, kNChat, hw);
+		}
 		{
 			Writer brand;
 			brand.str189("MC|Brand");
@@ -2527,6 +2534,13 @@ void translateClientbound(Session189 &s, uint32_t id189,
 		w.i16(256); // Heritage world height is 256
 		w.str125(level.empty() ? "default" : level, 16);
 		pushNative(out, kNRespawn, w);
+		// The lobby's holograms (MVP boards, NPC titles) must not follow us into the match world.
+		s.holos.clear();
+		{
+			Writer hw;
+			hw.str125("\x01HC0", 119);
+			pushNative(out, kNChat, hw);
+		}
 		return;
 	}
 	case kPlayerPosLook:

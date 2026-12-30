@@ -36,6 +36,11 @@ inline void handleMessage(const std::string &msg)
 	if (msg.size() < 4)
 		return;
 	const char op = msg[2];
+	if (op == 'C')
+	{
+		all().clear();
+		return;
+	}
 	if (op == 'R')
 	{
 		all().erase(atoi(msg.c_str() + 3));

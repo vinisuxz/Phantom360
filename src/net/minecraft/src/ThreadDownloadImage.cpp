@@ -2,7 +2,9 @@
 #include "ThreadDownloadImage.h"
 
 #include <fstream>
+#include <atomic>
 #include <iostream>
+#include <mutex>
 #include <sstream>
 
 #include "ImageBuffer.h"
@@ -39,11 +41,29 @@ void ThreadDownloadImage::start()
 
 void ThreadDownloadImage::run()
 {
+#ifdef X360_PLATFORM
+	// One download at a time: a lobby spawns a dozen players at once and the
+	// console socket layer and PNG decoder are not built for a dozen threads.
+	static std::mutex downloadMutex;
+	static std::atomic<int> logged{0};
+	std::lock_guard<std::mutex> downloadLock(downloadMutex);
+	const bool logThis = logged.fetch_add(1) < 24;
+#endif
 	try
 	{
 		std::vector<unsigned char> data;
 		if (!JavaNetwork::readUrl(location, data))
+		{
+#ifdef X360_PLATFORM
+			if (logThis)
+				MC_LOG_INFO("skins", "download FAILED %s\n", location.c_str());
+#endif
 			return;
+		}
+#ifdef X360_PLATFORM
+		if (logThis)
+			MC_LOG_INFO("skins", "download ok %zu bytes %s\n", data.size(), location.c_str());
+#endif
 		std::string bytes(reinterpret_cast<const char *>(data.data()), data.size());
 		std::istringstream input(bytes, std::ios::binary);
 		BufferedImage *downloaded = new BufferedImage(BufferedImage::ImageIO_read(input));

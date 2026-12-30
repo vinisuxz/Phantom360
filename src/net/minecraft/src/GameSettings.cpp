@@ -73,6 +73,25 @@ GameSettings::GameSettings(Minecraft *minecraft, const std::string &file)
     mc = minecraft;
     optionsFile = file + "/options.txt";
     loadOptions();
+#ifdef X360_PLATFORM
+    // Xbox 360 performance profile, forced on every boot (an options.txt written
+    // by an older build still says "Far", which builds a 26x8x26 renderer grid
+    // = 5400 sections although a server only ever sends ~15x15 columns, and
+    // every one of them is re-expanded on the CPU each frame).
+    if (renderDistance < 2)
+        renderDistance = 2; // Short: 4 chunks, a 9x8x9 grid
+    ofRenderDistanceFine = JavaArithmetic::intShl(32, JavaArithmetic::intSub(3, renderDistance));
+    ofLoadFar = false;
+    ofPreloadedChunks = 0;
+    ofFarView = false;
+    fancyGraphics = false;   // opaque leaves: far fewer faces
+    ambientOcclusion = false; // smooth lighting is most of the chunk-build cost
+    if (particleSetting < 1)
+        particleSetting = 1;
+    ofClouds = 3;
+    ofWeather = false;
+    ofOcclusionFancy = false;
+#endif
     if (!StringTranslate::isLatin1SafeLanguageOnPs2(language))
         language = "en_US";
     StringTranslate::getInstance()->setLanguage(language);

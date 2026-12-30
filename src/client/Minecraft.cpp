@@ -1972,6 +1972,43 @@ void Minecraft::runTick()
     // cannot leave a dangling `this` under the portal transition call stack.
     flushDeferredPlayers();
 
+#ifdef X360_PLATFORM
+    {
+        // Keep abandoned worlds alive for a while after a server world switch.
+        // Every post-switch crash so far happened 1-3 s after the switch with a
+        // flat heap (so not memory pressure): something still holds a pointer
+        // into the old world (chunks, entities, renderer lists). Freeing it on the
+        // very next tick turns that stale pointer into a crash; keeping it for a
+        // while turns it into a harmless read. Only while connected (theWorld set):
+        // on disconnect the NetClientHandler dies and the old worlds go at once.
+        static std::vector<std::pair<World *, long_t>> zombieWorlds;
+        const long_t nowMs = System::currentTimeMillis();
+        if (theWorld != nullptr)
+        {
+            for (World *w : worldsToDelete)
+                if (w != nullptr && w != theWorld)
+                    zombieWorlds.emplace_back(w, nowMs + 20000L);
+            worldsToDelete.clear();
+            for (auto it = zombieWorlds.begin(); it != zombieWorlds.end();)
+            {
+                if (nowMs >= it->second)
+                {
+                    worldsToDelete.push_back(it->first);
+                    it = zombieWorlds.erase(it);
+                }
+                else
+                    ++it;
+            }
+        }
+        else
+        {
+            for (auto &z : zombieWorlds)
+                worldsToDelete.push_back(z.first);
+            zombieWorlds.clear();
+        }
+    }
+#endif
+
     // Safe point to free worlds abandoned by changeWorld(): no World::tick() is on the
     // call stack here (the MP dimension-change path defers the delete to right here).
     if (!worldsToDelete.empty())

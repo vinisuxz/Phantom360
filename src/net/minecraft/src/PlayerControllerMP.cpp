@@ -9,6 +9,7 @@
 #include "EntityPlayer.h"
 #include "GuiIngame.h"
 #include "InventoryPlayer.h"
+#include "ItemBlock.h"
 #include "ItemStack.h"
 #include "Minecraft.h"
 #include "NetClientHandler.h"
@@ -224,6 +225,23 @@ bool PlayerControllerMP::sendPlaceBlock(EntityPlayer *entityplayer, World *world
 {
 	syncCurrentPlayItem();
 	netClientHandler->addToSendQueue(new Packet15Place(i, j, k, l, entityplayer->inventory->getCurrentItem()));
+#ifdef X360_PLATFORM
+	// Server-authoritative block placement. Predicting the block locally let it
+	// appear inside the player (jump + place under your feet at speed): the
+	// server rejected or reordered it, the client stood in a block that does
+	// not exist there and got pulled back. The server confirms a legal
+	// placement with a Block Change within one round trip, so the block simply
+	// shows up then. Doors, chests and other clicks on existing blocks still run
+	// locally; only the item-use half is left to the server.
+	if (itemstack != nullptr && dynamic_cast<ItemBlock *>(itemstack->getItem()) != nullptr)
+	{
+		World::PlayerEditMarkScope editScope(world);
+		const int_t clickedId = world->getBlockId(i, j, k);
+		if (clickedId > 0 && Block::blocksList[clickedId] != nullptr)
+			Block::blocksList[clickedId]->blockActivated(world, i, j, k, entityplayer);
+		return true; // swing; the server decides whether the block is placed
+	}
+#endif
 	if (!creativeMode || itemstack == nullptr)
 		return PlayerController::sendPlaceBlock(entityplayer, world, itemstack, i, j, k, l);
 
