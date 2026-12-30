@@ -1,3 +1,6 @@
+#ifdef X360_PLATFORM
+#include <malloc.h>
+#endif
 #include "net/minecraft/src/WorldSettings.h"
 #ifdef X360_PLATFORM
 #include "x360/render/X360Perf.h"
@@ -1076,6 +1079,15 @@ void Minecraft::run()
                 x360perf::g_tickMs += x360perf::ms(x360TickStart, x360perf::Clock::now());
                 x360perf::g_ticks += clientTicksThisFrame;
                 x360perf::g_tickCount.fetch_add(static_cast<unsigned>(clientTicksThisFrame), std::memory_order_relaxed);
+                {
+                    static unsigned heapSampleFrame = 0;
+                    if ((++heapSampleFrame % 30u) == 0u)
+                    {
+                        struct mallinfo mi = mallinfo();
+                        x360perf::g_heapUsedKB.store(static_cast<long>(mi.uordblks) / 1024, std::memory_order_relaxed);
+                        x360perf::g_heapArenaKB.store((static_cast<long>(mi.arena) + static_cast<long>(mi.hblkhd)) / 1024, std::memory_order_relaxed);
+                    }
+                }
 #endif
 #ifdef PS2_PERF_HARNESS
                 Ps2PerfHarness::tick(this, l2);

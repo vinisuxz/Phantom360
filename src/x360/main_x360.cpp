@@ -195,17 +195,17 @@ static void watchdog()
 		const unsigned tkNow = x360perf::g_tickCount.load(std::memory_order_relaxed);
 		const unsigned tkRate = tkNow - lastTk;
 		lastTk = tkNow;
-		const long heapKB = 0; // mallinfo from another thread is not safe: removed
+		const long heapKB = x360perf::g_heapUsedKB.load(std::memory_order_relaxed);
 		++secs;
 		if ((secs % 10) == 0 || ((mvRate > 22 || tkRate > 22) && mvLogs < 60))
 		{
 			if (mvRate > 22 || tkRate > 22)
 				++mvLogs;
-			MC_LOG_INFO("x360", "ticks/s=%u movePkts/s=%u beat=%u\n", tkRate, mvRate, x360perf::g_beat.load());
+			MC_LOG_INFO("x360", "ticks/s=%u movePkts/s=%u beat=%u heapKB=%ld\n", tkRate, mvRate, x360perf::g_beat.load(), heapKB);
 		}
 		if (FILE* f = std::fopen("game:last_state.txt", "wb"))
 		{
-			std::fprintf(f, "heapKB=%ld mv=%u chunk=%d,%d op=%d ", heapKB, mvRate, x360perf::g_chunkX.load(),
+			std::fprintf(f, "heapKB=%ld arenaKB=%ld mv=%u chunk=%d,%d op=%d ", heapKB, x360perf::g_heapArenaKB.load(std::memory_order_relaxed), mvRate, x360perf::g_chunkX.load(),
 			             x360perf::g_chunkZ.load(), x360perf::g_chunkOp.load());
 			std::fprintf(f, "beat=%u stage=%s sockRead=%s sockWrite=%s lastS2C=0x%02x lastC2S=0x%02x proc=%d\n",
 			             x360perf::g_beat.load(), x360perf::g_stage.load(), x360perf::g_sockRead.load(),

@@ -679,6 +679,33 @@ void NetClientHandler::handleFlying(Packet10Flying* packet)
     playerSP->ySize = 0.0f;
     playerSP->motionX = playerSP->motionY = playerSP->motionZ = 0.0;
     playerSP->setPositionAndRotation(posX, posY, posZ, yaw, pitch);
+#ifdef X360_PLATFORM
+    // The server just placed the player here, so any solid block our client predicted inside
+    // the player's box does not exist on the server (placement rejected, never reverted).
+    // Remove those ghost blocks, otherwise the player is stuck inside them and keeps being
+    // pulled back.
+    if (packet->moving && player->boundingBox != nullptr)
+    {
+        const double e = 0.02;
+        const int x0 = MathHelper::floor_double(player->boundingBox->minX + e);
+        const int x1 = MathHelper::floor_double(player->boundingBox->maxX - e);
+        const int y0 = MathHelper::floor_double(player->boundingBox->minY + e);
+        const int y1 = MathHelper::floor_double(player->boundingBox->maxY - e);
+        const int z0 = MathHelper::floor_double(player->boundingBox->minZ + e);
+        const int z1 = MathHelper::floor_double(player->boundingBox->maxZ - e);
+        for (int bx = x0; bx <= x1; ++bx)
+            for (int by = y0; by <= y1; ++by)
+                for (int bz = z0; bz <= z1; ++bz)
+                {
+                    if (by <= 0 || !worldClient->chunkExists(bx >> 4, bz >> 4))
+                        continue;
+                    const int id = static_cast<int>(worldClient->getBlockId(bx, by, bz));
+                    Block* b = id > 0 ? Block::blocksList[id] : nullptr;
+                    if (b != nullptr && b->isOpaqueCube() && id != 7)
+                        worldClient->setBlockAndMetadataAndInvalidate(bx, by, bz, 0, 0);
+                }
+    }
+#endif
     worldClient->prioritizePlayerChunk(
         JavaArithmetic::intShr(MathHelper::floor_double(posX), 4),
         JavaArithmetic::intShr(MathHelper::floor_double(posZ), 4));
