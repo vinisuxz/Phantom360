@@ -783,7 +783,7 @@ void NetClientHandler::handleMultiBlockChange(Packet52MultiBlockChange* packet)
         const int_t localX = (coordinate >> 12) & 0xf;
         const int_t localZ = (coordinate >> 8) & 0xf;
         const int_t y = coordinate & 0xff;
-        const int_t blockId = (blockData & 0x0fff) >> 4;
+        const int_t blockId = (blockData >> 4) & 0x0fff; // 12-bit id (was masked to 8 bits: ids >= 256 turned into random blocks)
         const int_t metadata = blockData & 0xf;
 
 #if PLATFORM_MP_DEFERRED_CHUNKS
