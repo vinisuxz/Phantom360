@@ -15,3 +15,5 @@ void legacyDrawSelectionCursorCentered(Minecraft *mc, int_t centerX, int_t cente
 // control hover visuals and does not call this helper.
 void legacyDrawSelectionCursor(Minecraft *mc, int_t controlX, int_t controlY,
     int_t controlHeight, float_t zLevel);
+
+void legacyDrawPointerCursor(float_t hotX, float_t hotY, float_t pixel, float_t zLevel);

@@ -434,6 +434,7 @@ void platformPollGamepad(bool menuContext)
 
 int platformMenuPad() { return 0; }
 bool x360CursorUsed() { return s_cursorUsed; }
+void x360GetCursorPos(int &x, int &y) { x = s_cursorX; y = s_cursorY; }
 bool platformMenuPointerActive() { return s_pointerMode && !platformTextInputExclusive(); }
 bool platformMenuMouseActive() { return s_pointerMode && !platformTextInputExclusive(); }
 bool platformMenuCursorVisible() { return true; }

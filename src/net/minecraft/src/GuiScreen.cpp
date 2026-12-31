@@ -224,7 +224,7 @@ void GuiScreen::drawScreen(int_t mouseX, int_t mouseY, float_t partialTick)
 		controlList[i]->drawButton(mc, effectiveMouseX, effectiveMouseY);
 	}
 
-#if PLATFORM_SOFTWARE_CURSOR
+#if PLATFORM_SOFTWARE_CURSOR && !PLATFORM_X360 // X360: drawn once per frame by EntityRenderer after the screen
 	(void)partialTick;
 	if (!suppressCursor)
 	{

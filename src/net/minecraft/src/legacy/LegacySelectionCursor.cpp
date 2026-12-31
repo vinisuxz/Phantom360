@@ -88,6 +88,112 @@ static void drawLegacyProceduralCursor(int_t centerX, int_t centerY, int_t size,
 // Draws the selection cursor centered at (centerX, centerY).
 // First attempts to render the authentic textured cursor (/cursor.png) if valid and loaded.
 // If the texture cannot be loaded or resolved, seamlessly falls back to the procedural reticle.
+
+// Pointer cursor taken from the user's 32x32 "X" image: each entry is one horizontal
+// run of opaque pixels {row, firstColumn, endColumn(exclusive), 0=black/1=white}.
+// The X sits inside columns 8..24 / rows 9..24 of the original bitmap.
+struct PointerRun { unsigned char y, x0, x1, white; };
+static const PointerRun kPointerRuns[] = {
+    {9,9,12,1},
+    {9,19,22,1},
+    {10,8,9,1},
+    {10,9,12,0},
+    {10,12,13,1},
+    {10,18,19,1},
+    {10,19,22,0},
+    {10,22,23,1},
+    {11,8,9,1},
+    {11,9,13,0},
+    {11,13,14,1},
+    {11,17,18,1},
+    {11,18,22,0},
+    {11,22,23,1},
+    {12,8,9,1},
+    {12,9,14,0},
+    {12,14,15,1},
+    {12,16,17,1},
+    {12,17,22,0},
+    {12,22,23,1},
+    {13,9,10,1},
+    {13,10,15,0},
+    {13,15,16,1},
+    {13,16,21,0},
+    {13,21,22,1},
+    {14,10,11,1},
+    {14,11,20,0},
+    {14,20,21,1},
+    {15,11,12,1},
+    {15,12,19,0},
+    {15,19,20,1},
+    {16,12,13,1},
+    {16,13,18,0},
+    {16,18,19,1},
+    {17,11,12,1},
+    {17,12,19,0},
+    {17,19,20,1},
+    {18,10,11,1},
+    {18,11,20,0},
+    {18,20,21,1},
+    {19,9,10,1},
+    {19,10,15,0},
+    {19,15,16,1},
+    {19,16,21,0},
+    {19,21,22,1},
+    {20,8,9,1},
+    {20,9,14,0},
+    {20,14,15,1},
+    {20,16,17,1},
+    {20,17,22,0},
+    {20,22,23,1},
+    {21,8,9,1},
+    {21,9,13,0},
+    {21,13,14,1},
+    {21,17,18,1},
+    {21,18,22,0},
+    {21,22,23,1},
+    {22,8,9,1},
+    {22,9,12,0},
+    {22,12,13,1},
+    {22,18,19,1},
+    {22,19,22,0},
+    {22,22,23,1},
+    {23,9,12,1},
+    {23,19,22,1}
+};
+static const float kPointerHotX = 16.0f;
+static const float kPointerHotY = 16.5f;
+
+// Draws the pointer with its hotspot at (hotX, hotY) in GUI units. `pixel` is the
+// size of one bitmap pixel in GUI units (scaledWidth / displayWidth = 1:1 on screen).
+void legacyDrawPointerCursor(float_t hotX, float_t hotY, float_t pixel, float_t zLevel)
+{
+    renderDisable(RenderCapability::DepthTest);
+    renderEnable(RenderCapability::Blend);
+    renderBlendFunc(RenderBlendFactor::SrcAlpha, RenderBlendFactor::OneMinusSrcAlpha);
+    renderDisable(RenderCapability::Texture2D);
+
+    Tessellator *tess = &Tessellator::instance;
+    tess->startDrawingQuads();
+    for (const PointerRun &r : kPointerRuns)
+    {
+        const float_t x1 = hotX + (static_cast<float_t>(r.x0) - kPointerHotX) * pixel;
+        const float_t x2 = hotX + (static_cast<float_t>(r.x1) - kPointerHotX) * pixel;
+        const float_t y1 = hotY + (static_cast<float_t>(r.y) - kPointerHotY) * pixel;
+        const float_t y2 = y1 + pixel;
+        const float_t c = r.white ? 1.0f : 0.0f;
+        tess->setColorRGBA_F(c, c, c, 1.0f);
+        tess->addVertex(x1, y2, zLevel);
+        tess->addVertex(x2, y2, zLevel);
+        tess->addVertex(x2, y1, zLevel);
+        tess->addVertex(x1, y1, zLevel);
+    }
+    tess->draw();
+
+    renderEnable(RenderCapability::Texture2D);
+    renderDisable(RenderCapability::Blend);
+    renderColor4f(1.0f, 1.0f, 1.0f, 1.0f);
+}
+
 void legacyDrawSelectionCursorCentered(Minecraft *mc, int_t centerX, int_t centerY,
     int_t size, float_t zLevel)
 {

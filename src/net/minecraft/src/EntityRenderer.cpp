@@ -106,6 +106,12 @@
 
 #if PLATFORM_DIRECT_ANALOG_MOVEMENT
 #include "platform/Input.h"
+#if PLATFORM_X360
+void x360PollUsbMouse();
+bool x360CursorUsed();
+void x360GetCursorPos(int &x, int &y);
+#include "legacy/LegacySelectionCursor.h"
+#endif
 #endif
 
 #if defined(PS2_PLATFORM)
@@ -1681,6 +1687,22 @@ void EntityRenderer::updateCameraAndRender(float partialTicks)
         const int screenMouseY = scaledMouseY;
 #endif
         screen->drawScreen(screenMouseX, screenMouseY, partialTicks);
+#if PLATFORM_X360
+        {
+            // One pointer for every screen (the title screen used to draw none). The USB
+            // mouse is polled again right here so the cursor shows where the mouse is
+            // now, not where it was when the frame started.
+            x360PollUsbMouse();
+            if (x360CursorUsed() && mc->displayWidth > 0 && mc->displayHeight > 0)
+            {
+                int cx = 0, cy = 0;
+                x360GetCursorPos(cx, cy);
+                const float_t sx = static_cast<float_t>(screen->width) / static_cast<float_t>(mc->displayWidth);
+                const float_t sy = static_cast<float_t>(screen->height) / static_cast<float_t>(mc->displayHeight);
+                legacyDrawPointerCursor(static_cast<float_t>(cx) * sx, static_cast<float_t>(cy) * sy, sx, 200.0f);
+            }
+        }
+#endif
 
 #if PLATFORM_3DS
         // Particles live in the screen's canvas, so they belong to this
