@@ -223,25 +223,39 @@ void PlayerControllerMP::syncCurrentPlayItem()
 
 bool PlayerControllerMP::sendPlaceBlock(EntityPlayer *entityplayer, World *world, ItemStack *itemstack, int_t i, int_t j, int_t k, int_t l)
 {
-	syncCurrentPlayItem();
-	netClientHandler->addToSendQueue(new Packet15Place(i, j, k, l, entityplayer->inventory->getCurrentItem()));
 #ifdef X360_PLATFORM
-	// Server-authoritative block placement. Predicting the block locally let it
-	// appear inside the player (jump + place under your feet at speed): the
-	// server rejected or reordered it, the client stood in a block that does
-	// not exist there and got pulled back. The server confirms a legal
-	// placement with a Block Change within one round trip, so the block simply
-	// shows up then. Doors, chests and other clicks on existing blocks still run
-	// locally; only the item-use half is left to the server.
-	if (itemstack != nullptr && dynamic_cast<ItemBlock *>(itemstack->getItem()) != nullptr)
+	// The server judges a placement with the player's position one tick old.
+	// If the new block would touch the player's box (widened by the current
+	// motion to cover that lag), drop the click instead of sending it: the
+	// server would reject it or the block would land inside the player and get
+	// him pulled back. Holding the button just places it a tick later.
+	if (itemstack != nullptr && dynamic_cast<ItemBlock *>(itemstack->getItem()) != nullptr &&
+		entityplayer != nullptr && entityplayer->boundingBox != nullptr)
 	{
-		World::PlayerEditMarkScope editScope(world);
-		const int_t clickedId = world->getBlockId(i, j, k);
-		if (clickedId > 0 && Block::blocksList[clickedId] != nullptr)
-			Block::blocksList[clickedId]->blockActivated(world, i, j, k, entityplayer);
-		return true; // swing; the server decides whether the block is placed
+		int_t tx = i, ty = j, tz = k;
+		switch (l)
+		{
+		case 0: --ty; break;
+		case 1: ++ty; break;
+		case 2: --tz; break;
+		case 3: ++tz; break;
+		case 4: --tx; break;
+		case 5: ++tx; break;
+		default: break;
+		}
+		const double mx = std::fabs(entityplayer->motionX) + 0.02;
+		const double mz = std::fabs(entityplayer->motionZ) + 0.02;
+		const double up = entityplayer->motionY > 0.0 ? entityplayer->motionY + 0.05 : 0.0;
+		const double down = entityplayer->motionY < 0.0 ? -entityplayer->motionY : 0.0;
+		const AxisAlignedBB *bb = entityplayer->boundingBox;
+		if (bb->maxX + mx > tx && bb->minX - mx < tx + 1.0 &&
+			bb->maxZ + mz > tz && bb->minZ - mz < tz + 1.0 &&
+			bb->maxY + up > ty && bb->minY - down < ty + 1.0)
+			return false;
 	}
 #endif
+	syncCurrentPlayItem();
+	netClientHandler->addToSendQueue(new Packet15Place(i, j, k, l, entityplayer->inventory->getCurrentItem()));
 	if (!creativeMode || itemstack == nullptr)
 		return PlayerController::sendPlaceBlock(entityplayer, world, itemstack, i, j, k, l);
 

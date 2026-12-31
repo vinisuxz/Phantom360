@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cerrno>
+#include <cstdlib>
 #include <chrono>
 #include <cstring>
 #include <istream>
@@ -584,7 +585,121 @@ std::unique_ptr<UdpSocket> createUdpSocket() { return std::make_unique<X360UdpSo
 std::unique_ptr<std::istream> createInputStream(Socket &socket) { return std::make_unique<SocketInputStream>(socket); }
 std::unique_ptr<std::ostream> createOutputStream(Socket &socket) { return std::make_unique<SocketOutputStream>(socket); }
 
-bool readUrl(const std::string &, std::vector<unsigned char> &) { return false; }
+// Plain HTTP/1.0 GET over a raw socket (no TLS). Follows up to 3 redirects;
+// an https:// target cannot be fetched and fails. Used for skin downloads.
+static bool httpGetOnce(const std::string &url, std::vector<unsigned char> &data, std::string &redirect, int &status)
+{
+	redirect.clear();
+	status = 0;
+	if (url.compare(0, 7, "http://") != 0)
+		return false;
+	std::string rest = url.substr(7);
+	std::string hostPort = rest, path = "/";
+	const size_t slash = rest.find('/');
+	if (slash != std::string::npos)
+	{
+		hostPort = rest.substr(0, slash);
+		path = rest.substr(slash);
+	}
+	std::string host = hostPort;
+	int port = 80;
+	const size_t colon = hostPort.find(':');
+	if (colon != std::string::npos)
+	{
+		host = hostPort.substr(0, colon);
+		port = std::atoi(hostPort.c_str() + colon + 1);
+	}
+	sockaddr_in addr{};
+	if (!resolveIPv4(host, port, addr))
+		return false;
+	const int s = ::socket(AF_INET, SOCK_STREAM, 0);
+	if (s < 0)
+		return false;
+	bool ok = false;
+	do
+	{
+		if (::connect(s, reinterpret_cast<sockaddr *>(&addr), sizeof(addr)) < 0)
+			break;
+		const std::string req = "GET " + path + " HTTP/1.0\r\nHost: " + host +
+		                        "\r\nUser-Agent: Minecraft\r\nConnection: close\r\n\r\n";
+		if (::send(s, req.data(), req.size(), 0) != static_cast<ssize_t>(req.size()))
+			break;
+		std::string raw;
+		const auto start = std::chrono::steady_clock::now();
+		char buf[4096];
+		for (;;)
+		{
+			if (std::chrono::steady_clock::now() - start > std::chrono::seconds(15) || raw.size() > (2u << 20))
+				break;
+			pollfd p{};
+			p.fd = s;
+			p.events = POLLIN;
+			const int r = ::poll(&p, 1, 500);
+			if (r < 0)
+				break;
+			if (r == 0)
+				continue;
+			const int n = static_cast<int>(::recv(s, buf, sizeof(buf), 0));
+			if (n <= 0)
+			{
+				ok = true; // closed: whole response received
+				break;
+			}
+			raw.append(buf, static_cast<size_t>(n));
+		}
+		if (!ok)
+			break;
+		ok = false;
+		const size_t hdrEnd = raw.find("\r\n\r\n");
+		if (hdrEnd == std::string::npos || raw.compare(0, 5, "HTTP/") != 0)
+			break;
+		const size_t sp = raw.find(' ');
+		if (sp == std::string::npos)
+			break;
+		status = std::atoi(raw.c_str() + sp + 1);
+		const std::string headers = raw.substr(0, hdrEnd);
+		if (status >= 300 && status < 400)
+		{
+			const size_t loc = headers.find("ocation:");
+			if (loc != std::string::npos)
+			{
+				size_t b = loc + 8;
+				while (b < headers.size() && headers[b] == ' ')
+					++b;
+				const size_t e = headers.find("\r\n", b);
+				redirect = headers.substr(b, e == std::string::npos ? std::string::npos : e - b);
+			}
+			break;
+		}
+		if (status != 200)
+			break;
+		data.assign(raw.begin() + static_cast<long>(hdrEnd + 4), raw.end());
+		ok = !data.empty();
+	} while (false);
+	::close(s);
+	return ok;
+}
+
+bool readUrl(const std::string &url, std::vector<unsigned char> &data)
+{
+	std::string cur = url;
+	for (int hop = 0; hop < 4; ++hop)
+	{
+		std::string redirect;
+		int status = 0;
+		data.clear();
+		if (httpGetOnce(cur, data, redirect, status))
+			return true;
+		if (redirect.empty())
+		{
+			MC_LOG_INFO("skins", "http get failed status=%d url=%s\n", status, cur.c_str());
+			return false;
+		}
+		MC_LOG_INFO("skins", "redirect -> %s\n", redirect.c_str());
+		cur = redirect;
+	}
+	return false;
+}
 int getResponseCode(const std::string &) { return -1; }
 bool postUrl(const std::string &, const std::string &, const std::string &,
              std::vector<unsigned char> &) { return false; }
