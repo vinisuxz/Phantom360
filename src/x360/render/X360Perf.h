@@ -30,6 +30,7 @@ inline std::atomic<int> g_chunkX{0}; // chunk being handled by the game thread
 inline std::atomic<int> g_chunkZ{0};
 inline std::atomic<long> g_heapUsedKB{0}; // mallinfo, sampled on the main thread
 inline std::atomic<long> g_heapArenaKB{0};
+inline std::atomic<long> g_ringPeakKB{0}; // most vertex-ring bytes used by one frame
 inline std::atomic<int> g_chunkOp{-1}; // 0 unload, 1 preload, 2 map data, -1 none
 inline std::atomic<int> g_pktOut{-1}; // last native serverbound packet id being translated
 inline void mark(const char* s) { g_stage.store(s, std::memory_order_relaxed); }

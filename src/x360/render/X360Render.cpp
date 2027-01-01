@@ -23,6 +23,7 @@
 #include "xsdk/gpu.h"
 #include "xsdk/kernel.h"
 #include "xsdk/log.h"
+#include "x360/render/X360Perf.h"
 #include "xsdk/present.h"
 #include "xsdk/shader.h"
 #include "xsdk/texture.h"
@@ -34,7 +35,7 @@ namespace
 constexpr std::uint32_t kWidth = 1280;
 constexpr std::uint32_t kHeight = 720;
 constexpr int kBuffers = 2;
-constexpr std::uint32_t kRingBytes = 48u * 1024u * 1024u; // per frame in flight
+constexpr std::uint32_t kRingBytes = 32u * 1024u * 1024u; // per frame in flight
 constexpr std::uint32_t kStrideBytes = 32;
 constexpr std::uint32_t kBeginTimeoutMs = 5000;
 constexpr std::uint32_t kFenceTimeoutMs = 2000;
@@ -344,6 +345,11 @@ std::uint32_t stageVertices(const RenderInterleavedMesh& mesh, const GpuState& s
 			s_ringOverflowLogged = true;
 		}
 		return 0;
+	}
+	{
+		const long usedKB = static_cast<long>((s_ringUsed + bytes) >> 10);
+		if (usedKB > x360perf::g_ringPeakKB.load(std::memory_order_relaxed))
+			x360perf::g_ringPeakKB.store(usedKB, std::memory_order_relaxed);
 	}
 	volatile std::uint32_t* base = s_ring[s_ringIndex] + s_ringUsed / 4u;
 	const std::uint32_t* src = static_cast<const std::uint32_t*>(mesh.data) + static_cast<std::size_t>(mesh.first) * 8u;

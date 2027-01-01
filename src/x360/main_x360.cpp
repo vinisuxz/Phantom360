@@ -10,6 +10,8 @@
 #include <netdb.h>
 #include <poll.h>
 #include <cstdio>
+#include <exception>
+#include <new>
 #include <cstring>
 #include <cerrno>
 #include <malloc.h>
@@ -205,7 +207,7 @@ static void watchdog()
 		}
 		if (FILE* f = std::fopen("game:last_state.txt", "wb"))
 		{
-			std::fprintf(f, "heapKB=%ld arenaKB=%ld mv=%u chunk=%d,%d op=%d ", heapKB, x360perf::g_heapArenaKB.load(std::memory_order_relaxed), mvRate, x360perf::g_chunkX.load(),
+			std::fprintf(f, "heapKB=%ld arenaKB=%ld ringPeakKB=%ld mv=%u chunk=%d,%d op=%d ", heapKB, x360perf::g_heapArenaKB.load(std::memory_order_relaxed), x360perf::g_ringPeakKB.load(std::memory_order_relaxed), mvRate, x360perf::g_chunkX.load(),
 			             x360perf::g_chunkZ.load(), x360perf::g_chunkOp.load());
 			std::fprintf(f, "beat=%u stage=%s sockRead=%s sockWrite=%s lastS2C=0x%02x lastC2S=0x%02x proc=%d\n",
 			             x360perf::g_beat.load(), x360perf::g_stage.load(), x360perf::g_sockRead.load(),
@@ -232,8 +234,48 @@ static void watchdog()
 	}
 }
 
+static void writeCrashNote(const char* what)
+{
+	if (FILE* f = std::fopen("game:crash.txt", "wb"))
+	{
+		std::fprintf(f, "%s | stage=%s heapKB=%ld arenaKB=%ld ringPeakKB=%ld beat=%u\n", what, x360perf::g_stage.load(),
+		             x360perf::g_heapUsedKB.load(), x360perf::g_heapArenaKB.load(), x360perf::g_ringPeakKB.load(),
+		             x360perf::g_beat.load());
+		std::fclose(f);
+	}
+}
+
+static void onTerminate()
+{
+	const char* what = "terminate: unknown";
+	static char buf[200];
+	try
+	{
+		if (auto e = std::current_exception())
+			std::rethrow_exception(e);
+	}
+	catch (const std::exception& ex)
+	{
+		std::snprintf(buf, sizeof buf, "terminate: %s", ex.what());
+		what = buf;
+	}
+	catch (...)
+	{
+	}
+	writeCrashNote(what);
+	std::abort();
+}
+
+static void onNewFailed()
+{
+	writeCrashNote("operator new failed: out of memory");
+	throw std::bad_alloc();
+}
+
 int main(void)
 {
+	std::set_terminate(onTerminate);
+	std::set_new_handler(onNewFailed);
 	xsdk_log_write("oc_game: OptiCraft Heritage Xbox 360 start");
 	// Messages before this are buffered and replayed; debug.log lands next to the .xex.
 	keepPreviousLog();
