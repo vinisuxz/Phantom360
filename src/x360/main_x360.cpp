@@ -281,6 +281,14 @@ int main(void)
 	keepPreviousLog();
 	McLog::openSessionFile("game:");
 	MC_LOG_INFO("game", "[X360] main() start\n");
+	if (FILE* ff = std::fopen("game:oc_flags.txt", "rb"))
+	{
+		char fb[256] = {};
+		const size_t n = std::fread(fb, 1, sizeof(fb) - 1, ff);
+		std::fclose(ff);
+		x360perf::g_flags.assign(fb, n);
+		MC_LOG_INFO("game", "[X360] flags: %s\n", x360perf::g_flags.c_str());
+	}
 
 	std::thread(warmUpNetwork).detach();
 	std::thread(watchdog).detach();

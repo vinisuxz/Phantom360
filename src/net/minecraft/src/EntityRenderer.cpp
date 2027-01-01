@@ -2102,7 +2102,13 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #ifdef X360_PLATFORM
         x360perf::mark("entities");
 #endif
+#ifdef X360_PLATFORM
+        if (!x360perf::flag("noentities"))
+#endif
         renderglobal->renderEntities(entityliving->getPosition(partialTicks), &frustrum, partialTicks);
+#ifdef X360_PLATFORM
+        if (!x360perf::flag("noholo"))
+#endif
         holograms::render(mc);
 #else
         // Low-cost profiles may skip ordinary world entities, but keep the
@@ -2126,6 +2132,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #ifdef X360_PLATFORM
         x360perf::mark("particles-lit");
 #endif
+#ifdef X360_PLATFORM
+        if (!x360perf::flag("noparticles"))
+#endif
         effectrenderer->renderLitParticles(entityliving, partialTicks);
 #endif
         
@@ -2137,6 +2146,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #if !PLATFORM_SKIP_WORLD_PARTICLES
 #ifdef X360_PLATFORM
         x360perf::mark("particles");
+#endif
+#ifdef X360_PLATFORM
+        if (!x360perf::flag("noparticles"))
 #endif
         effectrenderer->renderParticles(entityliving, partialTicks);
         disableLightmap(partialTicks);
@@ -2351,6 +2363,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #ifdef X360_PLATFORM
         x360perf::mark("weather");
 #endif
+#ifdef X360_PLATFORM
+        if (!x360perf::flag("noweather"))
+#endif
         renderRainSnow(partialTicks);
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
         platformProfileDrawCategory(PlatformDrawCategory::Weather, weatherDrawStart);
@@ -2367,6 +2382,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #endif
 #ifdef X360_PLATFORM
         x360perf::mark("clouds");
+#endif
+#ifdef X360_PLATFORM
+        if (!x360perf::flag("noclouds"))
 #endif
         renderglobal->renderClouds(partialTicks);
 #if PLATFORM_PS2 && MC_LOG_LEVEL > 2
@@ -2390,6 +2408,9 @@ void EntityRenderer::renderWorld(float partialTicks, int64_t renderTimeLimitNano
 #endif
 #ifdef X360_PLATFORM
         x360perf::mark("hand");
+#endif
+#ifdef X360_PLATFORM
+            if (!x360perf::flag("nohand"))
 #endif
             renderHand(partialTicks, eye);
 #if PLATFORM_PROFILE_RENDER_PHASES

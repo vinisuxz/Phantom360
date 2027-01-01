@@ -3,6 +3,7 @@
 // renderer's, which X360Render.cpp logs). Cheap: a few clock reads per frame.
 #ifdef X360_PLATFORM
 #include <atomic>
+#include <string>
 #include <chrono>
 #include "xsdk/log.h"
 
@@ -33,6 +34,9 @@ inline std::atomic<long> g_heapArenaKB{0};
 inline std::atomic<long> g_ringPeakKB{0}; // most vertex-ring bytes used by one frame
 inline std::atomic<int> g_chunkOp{-1}; // 0 unload, 1 preload, 2 map data, -1 none
 inline std::atomic<int> g_pktOut{-1}; // last native serverbound packet id being translated
+// Debug switches read from game:oc_flags.txt at boot (words such as noparticles).
+inline std::string g_flags;
+inline bool flag(const char* name) { return g_flags.find(name) != std::string::npos; }
 inline void mark(const char* s) { g_stage.store(s, std::memory_order_relaxed); }
 
 inline void frameDone()

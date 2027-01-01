@@ -1,3 +1,6 @@
+#ifdef X360_PLATFORM
+#include "x360/render/X360Perf.h"
+#endif
 #include "platform/Log.h"
 #include "ThreadDownloadImage.h"
 
@@ -48,6 +51,8 @@ void ThreadDownloadImage::run()
 	static std::atomic<int> logged{0};
 	std::lock_guard<std::mutex> downloadLock(downloadMutex);
 	const bool logThis = logged.fetch_add(1) < 24;
+	if (x360perf::flag("noskins"))
+		return;
 #endif
 	try
 	{
