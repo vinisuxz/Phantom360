@@ -245,12 +245,12 @@ bool PlayerControllerMP::sendPlaceBlock(EntityPlayer *entityplayer, World *world
 		}
 		const double mx = std::fabs(entityplayer->motionX) + 0.02;
 		const double mz = std::fabs(entityplayer->motionZ) + 0.02;
-		const double up = entityplayer->motionY > 0.0 ? entityplayer->motionY + 0.05 : 0.0;
-		const double down = entityplayer->motionY < 0.0 ? -entityplayer->motionY : 0.0;
+		// Only a rising player is lower on the server than here (one tick old).
+		const double lag = entityplayer->motionY > 0.0 ? entityplayer->motionY + 0.05 : 0.0;
 		const AxisAlignedBB *bb = entityplayer->boundingBox;
 		if (bb->maxX + mx > tx && bb->minX - mx < tx + 1.0 &&
 			bb->maxZ + mz > tz && bb->minZ - mz < tz + 1.0 &&
-			bb->maxY + up > ty && bb->minY - down < ty + 1.0)
+			bb->maxY > ty + 0.001 && bb->minY - lag < ty + 1.0 - 0.001)
 			return false;
 	}
 #endif
