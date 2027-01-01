@@ -20,6 +20,9 @@
 #include "Packet15Place.h"
 #include "Packet16BlockItemSwitch.h"
 #include "Packet7UseEntity.h"
+#include "PlaceHit.h"
+#include "MovingObjectPosition.h"
+#include "Vec3D.h"
 #include "platform/Log.h"
 #include "PlayerControllerCreative.h"
 #include "RenderGlobal.h"
@@ -263,6 +266,21 @@ bool PlayerControllerMP::sendPlaceBlock(EntityPlayer *entityplayer, World *world
 	}
 #endif
 	syncCurrentPlayItem();
+#ifdef X360_PLATFORM
+	{
+		// Cursor position on the clicked face, like the vanilla 1.8 client.
+		int cx = 8, cy = 8, cz = 8;
+		const MovingObjectPosition *mop = mc != nullptr ? mc->objectMouseOver : nullptr;
+		if (mop != nullptr && mop->hitVec != nullptr && mop->blockX == i && mop->blockY == j && mop->blockZ == k)
+		{
+			auto q = [](double v) { int r = static_cast<int>(v * 16.0); return r < 0 ? 0 : (r > 16 ? 16 : r); };
+			cx = q(mop->hitVec->xCoord - i);
+			cy = q(mop->hitVec->yCoord - j);
+			cz = q(mop->hitVec->zCoord - k);
+		}
+		placehit::push(static_cast<std::uint8_t>(cx), static_cast<std::uint8_t>(cy), static_cast<std::uint8_t>(cz));
+	}
+#endif
 	netClientHandler->addToSendQueue(new Packet15Place(i, j, k, l, entityplayer->inventory->getCurrentItem()));
 	if (!creativeMode || itemstack == nullptr)
 		return PlayerController::sendPlaceBlock(entityplayer, world, itemstack, i, j, k, l);

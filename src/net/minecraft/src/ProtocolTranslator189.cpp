@@ -5,6 +5,7 @@
 
 #include "ProtocolTranslator189.h"
 #include "ServerExtras.h"
+#include "PlaceHit.h"
 #ifdef X360_PLATFORM
 #include "x360/render/X360Perf.h"
 #endif
@@ -1249,10 +1250,12 @@ bool translateServerbound(Session189 &s, uint8_t nativeId,
 		w.i64(useItem ? static_cast<int64_t>(-1) : encodePosition(x, static_cast<int32_t>(y), z));
 		w.i8(dir);
 		w.raw(slot.b);
-		const uint8_t cur = useItem ? 0 : 8;
-		w.u8(cur);
-		w.u8(cur);
-		w.u8(cur); // cursor at the block centre
+		uint8_t cx = useItem ? 0 : 8, cy = cx, cz = cx;
+		if (!useItem)
+			placehit::pop(cx, cy, cz); // real click position on the face
+		w.u8(cx);
+		w.u8(cy);
+		w.u8(cz);
 		emit189(0x08, w, framesOut);
 		return true;
 	}
