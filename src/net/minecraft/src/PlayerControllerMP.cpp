@@ -20,6 +20,7 @@
 #include "Packet15Place.h"
 #include "Packet16BlockItemSwitch.h"
 #include "Packet7UseEntity.h"
+#include "platform/Log.h"
 #include "PlayerControllerCreative.h"
 #include "RenderGlobal.h"
 #include "Session.h"
@@ -243,15 +244,22 @@ bool PlayerControllerMP::sendPlaceBlock(EntityPlayer *entityplayer, World *world
 		case 5: ++tx; break;
 		default: break;
 		}
-		const double mx = std::fabs(entityplayer->motionX) + 0.02;
-		const double mz = std::fabs(entityplayer->motionZ) + 0.02;
 		// Only a rising player is lower on the server than here (one tick old).
 		const double lag = entityplayer->motionY > 0.0 ? entityplayer->motionY + 0.05 : 0.0;
 		const AxisAlignedBB *bb = entityplayer->boundingBox;
-		if (bb->maxX + mx > tx && bb->minX - mx < tx + 1.0 &&
-			bb->maxZ + mz > tz && bb->minZ - mz < tz + 1.0 &&
+		if (bb->maxX > tx && bb->minX < tx + 1.0 &&
+			bb->maxZ > tz && bb->minZ < tz + 1.0 &&
 			bb->maxY > ty + 0.001 && bb->minY - lag < ty + 1.0 - 0.001)
+		{
+			static int blockedLogs = 0;
+			if (blockedLogs < 30)
+			{
+				++blockedLogs;
+				MC_LOG_INFO("place", "click skipped: cell %d,%d,%d box x%.2f-%.2f y%.2f-%.2f z%.2f-%.2f motionY %.2f\n", tx, ty, tz,
+				            bb->minX, bb->maxX, bb->minY, bb->maxY, bb->minZ, bb->maxZ, entityplayer->motionY);
+			}
 			return false;
+		}
 	}
 #endif
 	syncCurrentPlayItem();
